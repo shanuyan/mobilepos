@@ -1,0 +1,7 @@
+node_modules
+dist
+android
+electron
+capacitor.config.json
+.git
+*.log

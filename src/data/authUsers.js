@@ -1,0 +1,70 @@
+// Central Application User Accounts & Role Credentials (UI + Auth Guard Source of Truth)
+// Supports BOTH short usernames (cashier / manager / customer) AND full email addresses!
+
+export const INITIAL_STAFF_ACCOUNTS = [
+  {
+    id: 'USR-01',
+    username: 'manager',
+    name: 'Kasun Silva',
+    email: 'kasun.mgr@foodcity-demo.lk',
+    password: '1234',
+    altPassword: 'mgr123',
+    pin: '9999',
+    role: 'manager',
+    counter: 'Colombo 07 Branch Supervisor',
+    active: true,
+    lastLogin: 'Today 08:00',
+    allowedRoutes: [
+      'overview',
+      'forecast',
+      'reorder',
+      'catalogue',
+      'markdown',
+      'sales',
+      'telemetry',
+      'floor-pos',
+    ],
+  },
+  {
+    id: 'USR-02',
+    username: 'cashier',
+    name: 'Nimali Perera',
+    email: 'nimali.pos@foodcity-demo.lk',
+    password: '1234',
+    altPassword: 'pos123',
+    pin: '1234',
+    role: 'cashier',
+    counter: 'Counter #2 (POS Terminal)',
+    active: true,
+    lastLogin: 'Today 08:15',
+    allowedRoutes: ['bill', 'grade', 'orders', 'sync'],
+  },
+  {
+    id: 'USR-03',
+    username: 'suresh',
+    name: 'Suresh Kumar',
+    email: 'suresh.pos@foodcity-demo.lk',
+    password: '1234',
+    altPassword: 'pos123',
+    pin: '5678',
+    role: 'cashier',
+    counter: 'Counter #1 (POS Terminal)',
+    active: false, // Deactivated by Store Manager to verify HTTP 403 RBAC block
+    lastLogin: 'Yesterday 20:10',
+    allowedRoutes: ['bill', 'grade', 'orders', 'sync'],
+  },
+];
+
+export const INITIAL_CUSTOMER_ACCOUNT = {
+  id: 'CUST-01',
+  username: 'customer',
+  name: 'Dinesh Fernando',
+  email: 'dinesh.f@gmail.com',
+  password: '1234',
+  altPassword: 'cust123',
+  phone: '077-612-4409',
+  address: '24 Horton Place, Colombo 07',
+  branch: 'Colombo 07 — Cinnamon Gardens',
+  isGuest: false,
+  allowedRoutes: ['shop', 'orders', 'account'],
+};
