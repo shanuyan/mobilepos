@@ -1,0 +1,87 @@
+{
+  "model": "MobileNetV3Large (ImageNet Transfer Learning + Cosine Fine-Tuning + Label Smoothing)",
+  "classes": [
+    "grade_a_fresh",
+    "grade_b_markdown",
+    "grade_c_discard",
+    "not_produce"
+  ],
+  "test_samples": 1090,
+  "keras_test_accuracy": 0.9706,
+  "keras_tta_test_accuracy": 0.9725,
+  "keras_macro_f1": 0.9704,
+  "tflite_test_accuracy": 0.9706,
+  "tflite_size_kb": 6435.5,
+  "training_time_seconds": 1294.0,
+  "confusion_matrix": [
+    [
+      289,
+      2,
+      9,
+      0
+    ],
+    [
+      3,
+      186,
+      1,
+      0
+    ],
+    [
+      9,
+      6,
+      284,
+      1
+    ],
+    [
+      1,
+      0,
+      0,
+      299
+    ]
+  ],
+  "classification_report": {
+    "grade_a_fresh": {
+      "precision": 0.956953642384106,
+      "recall": 0.9633333333333334,
+      "f1-score": 0.9601328903654485,
+      "support": 300.0
+    },
+    "grade_b_markdown": {
+      "precision": 0.9587628865979382,
+      "recall": 0.9789473684210527,
+      "f1-score": 0.96875,
+      "support": 190.0
+    },
+    "grade_c_discard": {
+      "precision": 0.9659863945578231,
+      "recall": 0.9466666666666667,
+      "f1-score": 0.9562289562289562,
+      "support": 300.0
+    },
+    "not_produce": {
+      "precision": 0.9966666666666667,
+      "recall": 0.9966666666666667,
+      "f1-score": 0.9966666666666667,
+      "support": 300.0
+    },
+    "accuracy": 0.9706422018348624,
+    "macro avg": {
+      "precision": 0.9695923975516335,
+      "recall": 0.9714035087719298,
+      "f1-score": 0.9704446283152678,
+      "support": 1090.0
+    },
+    "weighted avg": {
+      "precision": 0.9706852839781531,
+      "recall": 0.9706422018348624,
+      "f1-score": 0.970615645851671,
+      "support": 1090.0
+    }
+  },
+  "artifacts": {
+    "keras_model": "c:\\Users\\HP\\Documents\\first\\ml\\artifacts\\freshness_mobilenetv3.keras",
+    "tflite_model": "c:\\Users\\HP\\Documents\\first\\ml\\artifacts\\freshness_mobilenetv3.tflite",
+    "training_curves": "c:\\Users\\HP\\Documents\\first\\ml\\artifacts\\training_curves.png",
+    "confusion_matrix": "c:\\Users\\HP\\Documents\\first\\ml\\artifacts\\confusion_matrix.png"
+  }
+}

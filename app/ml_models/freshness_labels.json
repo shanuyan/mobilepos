@@ -1,0 +1,23 @@
+{
+  "backbone": "MobileNetV3Large",
+  "classes": [
+    "grade_a_fresh",
+    "grade_b_markdown",
+    "grade_c_discard",
+    "not_produce"
+  ],
+  "display_names": [
+    "Grade A (Fresh)",
+    "Grade B (Markdown)",
+    "Grade C (Discard)",
+    "Not Produce"
+  ],
+  "img_size": [
+    224,
+    224
+  ],
+  "input_range": "float32 [0, 255] RGB",
+  "model_file": "freshness_mobilenetv3.tflite",
+  "tflite_size_kb": 6435.5,
+  "tflite_test_accuracy": 0.9706
+}

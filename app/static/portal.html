@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Food City Smart Supermarket — Live Web Storefront &amp; Database Portal</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --slate950: #0f172a;
+      --crimson: #c8102e;
+      --emerald: #059669;
+      --amber: #d97706;
+      --danger: #dc2626;
+      --indigo: #4f46e5;
+      --border: #e2e8f0;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--slate950); }
+    header {
+      background: linear-gradient(120deg, #0f172a 0%, #1e293b 60%, #991b1b 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--crimson); display: grid; place-items: center;
+      font-weight: 900; font-size: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 900; }
+    .brand small { color: #cbd5e1; font-size: 12px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      background: rgba(255,255,255,0.14); color: #fff; text-decoration: none;
+    }
+    .pill.live { background: rgba(16,185,129,0.22); color: #86efac; }
+    .tabs {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 0 24px; display: flex; gap: 16px;
+    }
+    .tab-btn {
+      border: none; background: none; padding: 14px 4px; font-size: 14px; font-weight: 800;
+      color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: var(--crimson); border-bottom-color: var(--crimson); }
+    main { max-width: 1200px; margin: 20px auto; padding: 0 20px 48px; }
+    .hidden { display: none !important; }
+    .grid-store { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid-store { grid-template-columns: 1fr; } }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 99px;
+      font-size: 11px; font-weight: 800; width: fit-content;
+    }
+    .b-a { background: #d1fae5; color: #065f46; }
+    .b-b { background: #fef3c7; color: #92400e; }
+    .b-c { background: #fee2e2; color: #991b1b; }
+    .b-sku { background: #e0e7ff; color: #3730a3; }
+    .price-row { display: flex; align-items: baseline; gap: 8px; }
+    .price { font-size: 18px; font-weight: 900; color: var(--crimson); }
+    .strike { font-size: 12px; color: var(--muted); text-decoration: line-through; }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 14px; font-weight: 800;
+      cursor: pointer; font-size: 13px;
+    }
+    .btn-primary { background: var(--crimson); color: #fff; }
+    .btn-dark { background: var(--slate950); color: #fff; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 13px; margin-bottom: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .stat-box small { color: var(--muted); font-weight: 700; font-size: 11px; }
+    .stat-box div { font-size: 22px; font-weight: 900; margin-top: 4px; color: var(--indigo); }
+    .ws-log {
+      background: #0f172a; color: #86efac; font-family: ui-monospace, monospace;
+      font-size: 12px; padding: 12px; border-radius: 12px; max-height: 180px; overflow-y: auto;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--emerald); color: #fff;
+      padding: 12px 18px; border-radius: 12px; font-weight: 800; box-shadow: 0 10px 24px rgba(0,0,0,0.2);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">FC</div>
+      <div>
+        <h1>Food City Smart Supermarket Platform</h1>
+        <small>Live Customer Online Storefront • FastAPI + Relational DB + WebSocket Sync</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="wsStatus" class="pill">WebSocket: Connecting...</span>
+      <a class="pill" href="/docs" target="_blank">OpenAPI Swagger /docs</a>
+      <a class="pill" href="/health" target="_blank">/health</a>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('store', this)">Customer Online Store</button>
+    <button class="tab-btn" onclick="switchTab('barcodes', this)">Barcode &amp; Things Database</button>
+    <button class="tab-btn" onclick="switchTab('live', this)">Live WebSocket Events</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: CUSTOMER ONLINE STOREFRONT -->
+    <section id="tab-store" class="grid-store">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h2 style="margin:0; font-size:17px;">Fresh Produce &amp; Groceries (Live Manager Daily Prices)</h2>
+          <button class="btn btn-dark" onclick="loadAll()">Refresh Live Prices</button>
+        </div>
+        <div id="productCards" class="cards"></div>
+      </div>
+
+      <aside class="panel">
+        <h3 style="margin-top:0;">Online Order Cart</h3>
+        <div id="cartLines" style="margin-bottom:12px; font-size:13px; color:var(--muted);">No items added yet.</div>
+        <div style="display:flex; justify-content:space-between; font-weight:900; font-size:16px; margin-bottom:14px;">
+          <span>Total</span>
+          <span id="cartTotal" style="color:var(--crimson);">Rs. 0</span>
+        </div>
+        <input id="custName" placeholder="Customer Name (e.g. Nethmi Silva)" value="Nethmi Silva" />
+        <input id="custPhone" placeholder="Phone (e.g. 077-450-9911)" value="077-450-9911" />
+        <input id="custAddress" placeholder="Delivery Address" value="No. 15, Horton Place, Colombo 07" />
+        <select id="custPay">
+          <option value="LankaQR">LankaQR (Instant Paid)</option>
+          <option value="Cash on Delivery">Cash on Delivery (COD)</option>
+        </select>
+        <button id="placeOrderBtn" class="btn btn-primary" style="width:100%;" onclick="placeOnlineOrder()">
+          Place Live Order (Alerts Admin App)
+        </button>
+      </aside>
+    </section>
+
+    <!-- TAB 2: BARCODE & THINGS DATABASE EXPLORER -->
+    <section id="tab-barcodes" class="hidden">
+      <div class="panel" style="margin-bottom:16px;">
+        <h3 style="margin-top:0;">Live Barcode Lookup (POS Scanner Database Test)</h3>
+        <div style="display:flex; gap:10px;">
+          <input id="lookupInput" style="margin:0;" placeholder="Enter EAN-13 / PLU / QR barcode (e.g. 4792024001012 or 4011)" value="4792024001012" />
+          <button class="btn btn-dark" style="white-space:nowrap;" onclick="runBarcodeLookup()">Lookup Barcode</button>
+        </div>
+        <pre id="lookupResult" style="background:#f8fafc; border:1px solid var(--border); padding:12px; border-radius:10px; margin-top:12px; font-size:12px; overflow:auto;">Enter a barcode and click Lookup to query GET /api/v1/barcodes/lookup/{code}</pre>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">Registered Barcode-to-Thing Mappings (product_barcodes DB)</h3>
+          <span id="barcodeCount" class="badge b-sku">0 mappings</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Barcode</th>
+                <th>Format</th>
+                <th>Linked Thing (Product)</th>
+                <th>Category</th>
+                <th>Daily Rate</th>
+                <th>Live POS Price</th>
+                <th>AI Grade</th>
+              </tr>
+            </thead>
+            <tbody id="barcodeRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE WEBSOCKET STREAM -->
+    <section id="tab-live" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0;">Real-Time WebSocket Broadcast Stream (/ws/live)</h3>
+        <p style="font-size:13px; color:var(--muted);">
+          Changes made in the Flutter Mobile App (Manager AI Freshness Grade, Daily Rate updates, Barcode linking, Cashier POS sales, Delivery Rider GPS) stream here immediately.
+        </p>
+        <div id="wsLog" class="ws-log">Connecting to /ws/live...</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let products = [];
+    let barcodes = [];
+    let rule = { grade_b_discount_pct: 20, block_grade_c: true };
+    let cart = [];
+
+    function showToast(msg, ok = true) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = ok ? '#059669' : '#dc2626';
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function switchTab(id, btn) {
+      ['store', 'barcodes', 'live'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== id);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function computePrice(p) {
+      if (!p.is_loose) return { price: p.price_per_unit, disc: 0, blocked: false };
+      if (p.grade === 'C' && rule.block_grade_c) return { price: 0, disc: 100, blocked: true };
+      if (p.grade === 'B') {
+        const disc = rule.grade_b_discount_pct || 20;
+        return { price: Math.round(p.price_per_unit * (100 - disc) / 100), disc, blocked: false };
+      }
+      return { price: p.price_per_unit, disc: 0, blocked: false };
+    }
+
+    async function loadAll() {
+      const [pRes, bRes, rRes] = await Promise.all([
+        fetch('/api/v1/products'),
+        fetch('/api/v1/barcodes'),
+        fetch('/api/v1/rules/markdown')
+      ]);
+      products = await pRes.json();
+      barcodes = await bRes.json();
+      rule = await rRes.json();
+      renderStore();
+      renderBarcodes();
+    }
+
+    function renderStore() {
+      const root = document.getElementById('productCards');
+      root.innerHTML = products.map(p => {
+        const info = computePrice(p);
+        const badge = p.is_loose
+          ? (info.blocked
+              ? '<span class="badge b-c">Grade C • Blocked</span>'
+              : (p.grade === 'B'
+                  ? `<span class="badge b-b">AI Grade B (−${info.disc}%)</span>`
+                  : '<span class="badge b-a">AI Grade A • Fresh</span>'))
+          : `<span class="badge b-sku">${p.category}</span>`;
+        const priceHtml = info.blocked
+          ? '<span class="price" style="color:var(--danger);">Unavailable</span>'
+          : `<span class="price">Rs. ${info.price}</span>${info.disc > 0 ? `<span class="strike">Rs. ${p.price_per_unit}</span>` : ''}<small style="color:var(--muted);">/${p.unit_label}</small>`;
+        return `
+          <div class="card">
+            ${badge}
+            <strong>${p.name}</strong>
+            <small style="color:var(--muted);">${p.origin} • Stock: ${p.stock_qty}</small>
+            <div class="price-row">${priceHtml}</div>
+            <button class="btn ${info.blocked ? 'btn-dark' : 'btn-emerald'}" ${info.blocked ? 'disabled' : ''} onclick="addToCart('${p.id}')">
+              ${info.blocked ? 'Blocked by AI Inspection' : '+ Add to Cart'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addToCart(pid) {
+      const p = products.find(x => x.id === pid);
+      if (!p) return;
+      const info = computePrice(p);
+      if (info.blocked) return;
+      const ex = cart.find(c => c.product_id === pid);
+      if (ex) { ex.qty += 1; } else {
+        cart.push({ product_id: pid, name: p.name, unit: p.unit_label, price: info.price, qty: 1 });
+      }
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById('cartLines');
+      if (cart.length === 0) {
+        box.textContent = 'No items added yet.';
+        document.getElementById('cartTotal').textContent = 'Rs. 0';
+        return;
+      }
+      let total = 0;
+      box.innerHTML = cart.map((c, i) => {
+        const sub = c.price * c.qty;
+        total += sub;
+        return `<div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+          <span>${c.name} × ${c.qty}</span>
+          <strong>Rs. ${sub} <a href="#" onclick="cart.splice(${i},1);renderCart();return false;" style="color:var(--danger);text-decoration:none;">×</a></strong>
+        </div>`;
+      }).join('');
+      document.getElementById('cartTotal').textContent = 'Rs. ' + total;
+    }
+
+    async function placeOnlineOrder() {
+      if (cart.length === 0) { showToast('Add at least 1 product to your cart first!', false); return; }
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const body = {
+        customer_name: document.getElementById('custName').value || 'Online Customer',
+        phone: document.getElementById('custPhone').value || '077-000-0000',
+        address: document.getElementById('custAddress').value || 'Colombo 07',
+        payment_method: document.getElementById('custPay').value,
+        items: cart.map(c => ({ name: c.name, qtyLabel: `${c.qty} × ${c.unit}`, price: c.price * c.qty })),
+        total
+      };
+      const res = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        const order = await res.json();
+        cart = [];
+        renderCart();
+        showToast(`Order ${order.id} placed! Live alert pushed to Admin app.`);
+      } else {
+        showToast('Failed to place order.', false);
+      }
+    }
+
+    function renderBarcodes() {
+      document.getElementById('barcodeCount').textContent = `${barcodes.length} mappings`;
+      document.getElementById('barcodeRows').innerHTML = barcodes.map(b => `
+        <tr>
+          <td><strong>${b.barcode_value}</strong></td>
+          <td><span class="badge b-sku">${b.barcode_type}</span></td>
+          <td>${b.product_name} <small style="color:var(--muted);">(${b.product_id})</small></td>
+          <td>${b.product_category}</td>
+          <td>Rs. ${b.price_per_unit}</td>
+          <td><strong>${b.blocked_for_sale ? 'BLOCKED' : 'Rs. ' + b.active_selling_price}</strong></td>
+          <td><span class="badge ${b.blocked_for_sale ? 'b-c' : (b.grade === 'B' ? 'b-b' : 'b-a')}">Grade ${b.grade}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    async function runBarcodeLookup() {
+      const code = document.getElementById('lookupInput').value.trim();
+      if (!code) return;
+      const res = await fetch('/api/v1/barcodes/lookup/' + encodeURIComponent(code));
+      const data = await res.json();
+      document.getElementById('lookupResult').textContent = JSON.stringify(data, null, 2);
+    }
+
+    function appendWs(line) {
+      const box = document.getElementById('wsLog');
+      box.textContent = `[${new Date().toLocaleTimeString()}] ${line}\n` + box.textContent;
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws/live`);
+      ws.onopen = () => {
+        const el = document.getElementById('wsStatus');
+        el.textContent = 'WebSocket: LIVE';
+        el.classList.add('live');
+        appendWs('Connected to /ws/live');
+      };
+      ws.onmessage = (ev) => {
+        appendWs(ev.data);
+        try {
+          const parsed = JSON.parse(ev.data);
+          if (['product_updated', 'produce_grade_updated', 'barcode_mapped'].includes(parsed.event)) {
+            loadAll();
+          }
+        } catch (_) {}
+      };
+      ws.onclose = () => {
+        const el = document.getElementById('wsStatus');
+        el.textContent = 'WebSocket: Reconnecting...';
+        el.classList.remove('live');
+        setTimeout(connectWs, 3000);
+      };
+    }
+
+    loadAll();
+    connectWs();
+  </script>
+</body>
+</html>
