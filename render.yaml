@@ -1,3 +1,9 @@
+databases:
+  - name: foodcity-db
+    databaseName: foodcity_db
+    user: foodcity
+    plan: free
+
 services:
   - type: web
     name: foodcity-smart-pos-api
@@ -16,4 +22,6 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: foodcity-db
+          property: connectionString
