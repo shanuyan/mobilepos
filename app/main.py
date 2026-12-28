@@ -12,6 +12,7 @@ from .database import (
     Base,
     SessionLocal,
     active_database_driver,
+    blob_sync_status,
     engine,
     hydrate_cloud_db_from_blob,
     persist_cloud_db_to_blob,
@@ -112,6 +113,7 @@ def health_check():
         "service": settings.app_name,
         "version": settings.app_version,
         "database_driver": active_database_driver(),
+        "cloud_storage_sync": blob_sync_status(),
         "docs": "/docs",
         "websocket": "/ws/live",
     }
