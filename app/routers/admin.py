@@ -6,8 +6,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from ..config import get_settings
-from ..database import get_db
+from ..database import active_database_driver, get_db
 from ..models import (
     AuditLog,
     Delivery,
@@ -188,8 +187,7 @@ def get_database_overview(
     _: User = Depends(get_current_user),
 ):
     """Returns live row counts across every relational database table."""
-    settings = get_settings()
-    driver = "postgresql" if settings.database_url.strip().startswith(("postgresql", "postgres")) else "sqlite-local"
+    driver = active_database_driver()
     return DatabaseOverviewOut(
         database_driver=driver,
         status="connected",

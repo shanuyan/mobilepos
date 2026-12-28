@@ -1,26 +1,52 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from .config import get_settings
-from .database import Base, SessionLocal, engine
+from .database import (
+    Base,
+    SessionLocal,
+    active_database_driver,
+    engine,
+    hydrate_cloud_db_from_blob,
+    persist_cloud_db_to_blob,
+    using_vercel_blob_sqlite,
+)
 from .routers import admin, ai, auth, barcodes, deliveries, orders, products, sales, users
 from .seed import seed_database
 from .ws import hub
 
+_db_initialized = False
+_init_lock = asyncio.Lock()
+
+
+async def ensure_database_ready() -> None:
+    global _db_initialized
+    if _db_initialized:
+        return
+    async with _init_lock:
+        if _db_initialized:
+            return
+        hydrated = await hydrate_cloud_db_from_blob()
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_database(db)
+        finally:
+            db.close()
+        if using_vercel_blob_sqlite() and not hydrated:
+            await persist_cloud_db_to_blob()
+        _db_initialized = True
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_database(db)
-    finally:
-        db.close()
+    await ensure_database_ready()
     yield
 
 
@@ -30,7 +56,7 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "Food City Smart Supermarket Platform API — FastAPI + PostgreSQL + JWT Auth (Argon2id) + "
+        "Food City Smart Supermarket Platform API — FastAPI + Persistent Cloud Database + JWT Auth (Argon2id) + "
         "WebSocket Live Order & GPS Tracking + MobileNetV3 Freshness & LightGBM/XGBoost Demand Forecasting."
     ),
     lifespan=lifespan,
@@ -44,6 +70,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def cloud_db_sync_middleware(request: Request, call_next):
+    await ensure_database_ready()
+    response = await call_next(request)
+    if (
+        using_vercel_blob_sqlite()
+        and request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and response.status_code < 400
+    ):
+        await persist_cloud_db_to_blob()
+    return response
+
 
 app.include_router(auth.router)
 app.include_router(users.router)
@@ -67,12 +107,11 @@ def live_web_portal():
 
 @app.get("/health", tags=["Health"])
 def health_check():
-    db_driver = "postgresql" if settings.database_url.strip().startswith(("postgresql", "postgres")) else "sqlite-local"
     return {
         "status": "ok",
         "service": settings.app_name,
         "version": settings.app_version,
-        "database_driver": db_driver,
+        "database_driver": active_database_driver(),
         "docs": "/docs",
         "websocket": "/ws/live",
     }
