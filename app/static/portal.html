@@ -124,6 +124,7 @@
   <nav class="tabs">
     <button class="tab-btn active" onclick="switchTab('store', this)">Customer Online Store</button>
     <button class="tab-btn" onclick="switchTab('barcodes', this)">Barcode &amp; Things Database</button>
+    <button class="tab-btn" onclick="switchTab('db', this)">Admin Database Viewer (13 Tables)</button>
     <button class="tab-btn" onclick="switchTab('live', this)">Live WebSocket Events</button>
   </nav>
 
@@ -145,9 +146,9 @@
           <span>Total</span>
           <span id="cartTotal" style="color:var(--crimson);">Rs. 0</span>
         </div>
-        <input id="custName" placeholder="Customer Name (e.g. Nethmi Silva)" value="Nethmi Silva" />
-        <input id="custPhone" placeholder="Phone (e.g. 077-450-9911)" value="077-450-9911" />
-        <input id="custAddress" placeholder="Delivery Address" value="No. 15, Horton Place, Colombo 07" />
+        <input id="custName" placeholder="Customer Name (e.g. Nethmi Silva)" />
+        <input id="custPhone" placeholder="Phone (e.g. 077-450-9911)" />
+        <input id="custAddress" placeholder="Delivery Address (e.g. Colombo 07)" />
         <select id="custPay">
           <option value="LankaQR">LankaQR (Instant Paid)</option>
           <option value="Cash on Delivery">Cash on Delivery (COD)</option>
@@ -193,7 +194,49 @@
       </div>
     </section>
 
-    <!-- TAB 3: LIVE WEBSOCKET STREAM -->
+    <!-- TAB 3: ADMIN LIVE DATABASE VIEWER (ALL 13 TABLES) -->
+    <section id="tab-db" class="hidden">
+      <div id="dbAuthBox" class="panel" style="max-width:460px; margin:0 auto 18px;">
+        <h3 style="margin-top:0;">Admin Database Explorer Login</h3>
+        <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+          Sign in with your Admin account to inspect all 13 live Cloud Database tables (including <code>users</code> with Argon2id <code>password_hash</code>, <code>products</code>, <code>product_barcodes</code>, <code>sales</code>, <code>deliveries</code>, and <code>audit_logs</code>).
+        </p>
+        <input id="dbUser" placeholder="Admin Username (e.g. admin)" value="admin" />
+        <input id="dbPass" type="password" placeholder="Admin Password" value="" />
+        <button class="btn btn-primary" style="width:100%;" onclick="unlockDbViewer()">Sign In &amp; Open Live Database</button>
+        <div id="dbAuthErr" style="color:var(--danger); font-size:12px; font-weight:700; margin-top:8px;"></div>
+      </div>
+
+      <div id="dbExplorer" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:17px;">Live Relational Cloud Database (<span id="dbDriverLabel">-</span>)</h2>
+            <small style="color:var(--muted);">Click any table below to view live rows straight from the cloud database. Passwords are stored securely with Argon2id hashing.</small>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-dark" onclick="refreshDbExplorer()">Refresh Live DB</button>
+            <button class="btn" style="background:#e2e8f0;" onclick="lockDbViewer()">Sign Out</button>
+          </div>
+        </div>
+
+        <div id="dbTableCards" class="stat-grid"></div>
+
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0;">Table: <code id="activeTableName" style="color:var(--crimson);">users</code></h3>
+            <span id="activeTableCount" class="badge b-sku">0 rows</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead id="dbTableHead"></thead>
+              <tbody id="dbTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LIVE WEBSOCKET STREAM -->
     <section id="tab-live" class="hidden">
       <div class="panel">
         <h3 style="margin-top:0;">Real-Time WebSocket Broadcast Stream (/ws/live)</h3>
@@ -221,12 +264,106 @@
       setTimeout(() => { el.style.display = 'none'; }, 3500);
     }
 
+    let dbToken = null;
+    let currentDbTable = 'users';
+
     function switchTab(id, btn) {
-      ['store', 'barcodes', 'live'].forEach(t => {
+      ['store', 'barcodes', 'db', 'live'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== id);
       });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+    }
+
+    function escapeHtml(val) {
+      const s = (val === null || val === undefined) ? '' : (typeof val === 'object' ? JSON.stringify(val) : String(val));
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function unlockDbViewer() {
+      const username = document.getElementById('dbUser').value.trim();
+      const password = document.getElementById('dbPass').value.trim();
+      const errEl = document.getElementById('dbAuthErr');
+      errEl.textContent = '';
+      if (!username || !password) {
+        errEl.textContent = 'Enter admin username and password.';
+        return;
+      }
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      if (!res.ok) {
+        errEl.textContent = 'Invalid admin credentials.';
+        return;
+      }
+      const data = await res.json();
+      if (!data.user || data.user.role !== 'admin') {
+        errEl.textContent = 'Admin role required to inspect full database tables.';
+        return;
+      }
+      dbToken = data.access_token;
+      document.getElementById('dbAuthBox').classList.add('hidden');
+      document.getElementById('dbExplorer').classList.remove('hidden');
+      showToast('Connected to Live Cloud Database (Admin)');
+      await refreshDbExplorer();
+    }
+
+    function lockDbViewer() {
+      dbToken = null;
+      document.getElementById('dbPass').value = '';
+      document.getElementById('dbExplorer').classList.add('hidden');
+      document.getElementById('dbAuthBox').classList.remove('hidden');
+    }
+
+    async function refreshDbExplorer() {
+      if (!dbToken) return;
+      const ovRes = await fetch('/api/v1/database/overview', {
+        headers: { 'Authorization': 'Bearer ' + dbToken }
+      });
+      if (!ovRes.ok) { lockDbViewer(); return; }
+      const ov = await ovRes.json();
+      document.getElementById('dbDriverLabel').textContent = ov.database_driver;
+      const entries = Object.entries(ov.tables || {});
+      document.getElementById('dbTableCards').innerHTML = entries.map(([name, count]) => `
+        <button class="stat-box" style="text-align:left; cursor:pointer; border:2px solid ${name === currentDbTable ? 'var(--crimson)' : 'var(--border)'};" onclick="loadDbTable('${name}')">
+          <small>${name}</small>
+          <div>${count}</div>
+        </button>
+      `).join('');
+      await loadDbTable(currentDbTable);
+    }
+
+    async function loadDbTable(tableName) {
+      if (!dbToken) return;
+      currentDbTable = tableName;
+      document.querySelectorAll('#dbTableCards .stat-box').forEach(btn => {
+        const label = btn.querySelector('small')?.textContent;
+        btn.style.borderColor = label === tableName ? 'var(--crimson)' : 'var(--border)';
+      });
+      const res = await fetch('/api/v1/database/tables/' + encodeURIComponent(tableName), {
+        headers: { 'Authorization': 'Bearer ' + dbToken }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('activeTableName').textContent = data.table;
+      document.getElementById('activeTableCount').textContent = `${data.count} rows`;
+      const cols = data.columns || [];
+      document.getElementById('dbTableHead').innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+      if (!data.rows || data.rows.length === 0) {
+        document.getElementById('dbTableBody').innerHTML = `<tr><td colspan="${Math.max(1, cols.length)}" style="color:var(--muted);">No rows in this table yet.</td></tr>`;
+        return;
+      }
+      document.getElementById('dbTableBody').innerHTML = data.rows.map(row => `
+        <tr>${cols.map(c => {
+          const val = row[c];
+          if (c === 'password_hash') {
+            return `<td><code style="font-size:11px; color:var(--emerald); word-break:break-all;">${escapeHtml(val)}</code></td>`;
+          }
+          return `<td>${escapeHtml(val)}</td>`;
+        }).join('')}</tr>
+      `).join('');
     }
 
     function computePrice(p) {

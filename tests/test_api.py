@@ -284,13 +284,20 @@ def test_barcode_registry_manager_publish_grade_and_db_overview():
     with TestClient(app) as client:
         admin_hdr = _auth_header(client, "admin")
 
-        # 1. Database overview shows Users, Products (Things), Barcodes, etc.
+        # 1. Database overview shows all 13 tables including Users, Products (Things), Barcodes, etc.
         ov = client.get("/api/v1/database/overview", headers=admin_hdr)
         assert ov.status_code == 200, ov.text
         tables = ov.json()["tables"]
         assert tables["users"] >= 5
         assert tables["products"] >= 14
         assert tables["product_barcodes"] >= 14
+        assert tables["markdown_rules"] >= 1
+
+        # 1b. Admin live table inspector shows users with Argon2id password_hash (never plaintext)
+        utbl = client.get("/api/v1/database/tables/users", headers=admin_hdr)
+        assert utbl.status_code == 200, utbl.text
+        urows = utbl.json()["rows"]
+        assert any(r["username"] == "admin" and str(r["password_hash"]).startswith("$argon2") for r in urows)
 
         # 2. Pick existing Thing (PRD-002 Tomatoes) and bind a new EAN-13 barcode to it
         assigned = client.post(

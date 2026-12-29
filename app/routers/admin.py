@@ -201,8 +201,84 @@ def get_database_overview(
             "freshness_grade_events": db.query(FreshnessGradeEvent).count(),
             "deliveries": db.query(Delivery).count(),
             "online_orders": db.query(OnlineOrder).count(),
+            "markdown_rules": db.query(MarkdownRule).count(),
             "demand_forecasts": db.query(DemandForecast).count(),
             "supplier_restock_alerts": db.query(SupplierRestockAlert).count(),
             "audit_logs": db.query(AuditLog).count(),
         },
     )
+
+
+_TABLE_MODEL_MAP = {
+    "users": User,
+    "products": Product,
+    "product_barcodes": ProductBarcode,
+    "sales": Sale,
+    "sale_items": SaleItem,
+    "stock_movements": StockMovement,
+    "freshness_grade_events": FreshnessGradeEvent,
+    "deliveries": Delivery,
+    "online_orders": OnlineOrder,
+    "markdown_rules": MarkdownRule,
+    "demand_forecasts": DemandForecast,
+    "supplier_restock_alerts": SupplierRestockAlert,
+    "audit_logs": AuditLog,
+}
+
+
+def _serialize_db_row(table_name: str, obj) -> dict:
+    if table_name == "users":
+        return {
+            "id": obj.id,
+            "username": obj.username,
+            "name": obj.name,
+            "role": obj.role,
+            "pin_display": obj.pin_display,
+            "password_hash": obj.password_hash,
+            "email": obj.email,
+            "phone": obj.phone,
+            "counter": obj.counter,
+            "active": obj.active,
+            "last_login": obj.last_login,
+            "driver_verification_status": obj.driver_verification_status,
+            "vehicle_plate": obj.vehicle_plate,
+        }
+    out = {}
+    for col in obj.__table__.columns:
+        val = getattr(obj, col.name)
+        if isinstance(val, datetime):
+            out[col.name] = val.isoformat(timespec="seconds")
+        else:
+            out[col.name] = val
+    return out
+
+
+@router.get("/database/tables/{table_name}")
+def inspect_database_table(
+    table_name: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(["admin"])),
+):
+    """Admin-only live relational table inspector for all 13 database tables."""
+    clean = table_name.strip().lower()
+    model = _TABLE_MODEL_MAP.get(clean)
+    if model is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown table '{table_name}'. Valid tables: {', '.join(_TABLE_MODEL_MAP.keys())}",
+        )
+    rows_orm = db.query(model).limit(limit).all()
+    rows = [_serialize_db_row(clean, r) for r in rows_orm]
+    columns = (
+        list(rows[0].keys())
+        if rows
+        else [c.name for c in model.__table__.columns if c.name != "pin_hash"]
+    )
+    return {
+        "table": clean,
+        "database_driver": active_database_driver(),
+        "count": db.query(model).count(),
+        "columns": columns,
+        "rows": rows,
+    }

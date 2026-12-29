@@ -36,7 +36,7 @@ def _now_label() -> str:
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     clean = body.username.strip().lower()
-    user = db.query(User).filter(User.username == clean).first()
+    user = db.query(User).filter((User.username == clean) | (User.email == clean)).first()
     if user is None or not verify_secret(body.password.strip(), user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
     if not user.active:
