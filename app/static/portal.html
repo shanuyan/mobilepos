@@ -1135,20 +1135,20 @@
         </form>
 
         <div class="header-actions">
-          <button class="hdr-act" onclick="openPortalModal('reorder')">
+          <button class="hdr-act" onclick="openCustomerModal('reorder')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
             </svg>
             <div><strong>RE-ORDER</strong></div>
           </button>
 
-          <button class="hdr-act" onclick="openPortalModal('db')">
+          <button class="hdr-act" onclick="openCustomerModal('account')">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
             </svg>
             <div>
-              <small>SIGN IN</small>
-              <strong>ACCOUNT / DB</strong>
+              <small id="accountHdrSmall">SIGN IN</small>
+              <strong id="accountHdrLabel">ACCOUNT</strong>
             </div>
           </button>
 
@@ -1203,11 +1203,13 @@
         <span class="sub-sep"></span>
         <button class="sub-link" onclick="quickFilter('Dairy & Eggs')">DAIRY &amp; CHILLED</button>
         <span class="sub-sep"></span>
-        <button class="sub-link" onclick="openPortalModal('barcodes')">BARCODE LOOKUP</button>
+        <button class="sub-link" onclick="quickFilter('Pantry')">PANTRY &amp; SPICES</button>
         <span class="sub-sep"></span>
-        <button class="sub-link" onclick="openPortalModal('db')">ADMIN DB</button>
+        <button class="sub-link" onclick="quickFilter('Bakery')">BAKERY</button>
         <span class="sub-sep"></span>
-        <button class="sub-link" onclick="openPortalModal('live')">HELP ▾</button>
+        <button class="sub-link" onclick="openCustomerModal('track')">TRACK ORDER</button>
+        <span class="sub-sep"></span>
+        <button class="sub-link" onclick="openCustomerModal('help')">HELP ▾</button>
       </div>
     </nav>
   </header>
@@ -1222,8 +1224,8 @@
         <div>
           <h2>Fresh ways to save every day</h2>
           <div class="deal-badges">
-            <div class="leaf-badge green">FoodCity<br/>Deals<small>Live POS Sync</small></div>
-            <div class="leaf-badge forest">AI Grade B<br/>Save <span id="heroDiscPct">20</span>%<small>Smart Markdown</small></div>
+            <div class="leaf-badge green">FoodCity<br/>Deals<small>Daily Savings</small></div>
+            <div class="leaf-badge forest">Fresh Value<br/>Save <span id="heroDiscPct">20</span>%<small>Today's Picks</small></div>
           </div>
         </div>
         <div class="hero-img-frame">
@@ -1254,9 +1256,9 @@
         <div>
           <h2>Farm-fresh essentials for a memorable table</h2>
           <div class="hero-emerald-bullets">
-            <span>✓ Manager-verified daily market rates</span>
-            <span>✓ MobileNetV3 AI freshness quality grading</span>
-            <span>✓ Instant sync with Food City POS &amp; riders</span>
+            <span>✓ Freshly harvested Sri Lankan farm produce</span>
+            <span>✓ Quality-verified daily before dispatch</span>
+            <span>✓ Same-day doorstep delivery across Colombo</span>
           </div>
         </div>
         <button class="shop-now-btn" onclick="quickFilter('ALL')">Shop Now <span>›</span></button>
@@ -1265,32 +1267,32 @@
 
     <!-- ================= 4-CARD SECONDARY PROMO STRIP ================= -->
     <section class="promo-strip">
-      <div class="promo-tile t-forest" onclick="openPortalModal('db')">
-        <h3>Live Cloud Database</h3>
-        <p>Inspect all 13 live relational tables &amp; Argon2id staff accounts directly from Cloud DB.</p>
+      <div class="promo-tile t-forest" onclick="openCustomerModal('account')">
+        <h3>Sign up for Food City Rewards</h3>
+        <p>Save your delivery details for faster checkout &amp; enjoy daily member savings.</p>
       </div>
       <div class="promo-tile t-gold" onclick="quickFilter('DEALS')">
         <h3>Free Delivery Today!</h3>
-        <p>Enjoy FREE same-day Colombo delivery on orders above Rs. 2,500 with live rider map.</p>
+        <p>Enjoy FREE same-day Colombo delivery on orders above Rs. 2,500 straight to your door.</p>
       </div>
       <div class="promo-tile t-blue" onclick="quickFilter('Fresh Produce')">
-        <h3>AI Freshness Certified</h3>
-        <p>Every vegetable &amp; fruit is graded A / B / C by Manager AI scan before reaching shelves.</p>
+        <h3>Freshness Guaranteed</h3>
+        <p>Every vegetable &amp; fruit is freshly inspected every morning for guaranteed quality.</p>
       </div>
-      <div class="promo-tile t-olive" onclick="openPortalModal('barcodes')">
-        <h3>Barcode &amp; PLU Verified</h3>
-        <p>Test real EAN-13 &amp; PLU barcode lookup directly against our cloud supermarket catalog.</p>
+      <div class="promo-tile t-olive" onclick="quickFilter('ALL')">
+        <h3>Explore Fresh Categories</h3>
+        <p>Shop farm-fresh produce, chilled dairy, warm bakery loaves &amp; Sri Lankan pantry staples.</p>
       </div>
     </section>
 
-    <!-- ================= LIVE CLOUD PRODUCT CATALOG ================= -->
+    <!-- ================= LIVE PRODUCT CATALOG ================= -->
     <section id="catalog">
       <div class="catalog-header">
         <div class="catalog-title-wrap">
           <h2 id="catalogHeading">Shop Fresh &amp; Groceries</h2>
           <span class="live-pill">
             <span class="live-dot"></span>
-            <span id="liveCatalogStat">Syncing Cloud DB...</span>
+            <span id="liveCatalogStat">Loading Fresh Stock...</span>
           </span>
         </div>
         <div class="catalog-controls">
@@ -1298,16 +1300,16 @@
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
-            <option value="deals">AI Discounts First</option>
+            <option value="deals">Best Deals First</option>
           </select>
-          <button class="refresh-btn" onclick="loadAll(true)">↻ Refresh Live Prices</button>
+          <button class="refresh-btn" onclick="loadAll(true)">↻ Refresh Prices</button>
         </div>
       </div>
 
       <div id="catPills" class="cat-pills"></div>
       <div id="productGrid" class="product-grid">
         <div style="grid-column:1/-1; text-align:center; padding:42px; color:var(--muted); font-weight:700;">
-          Loading live products from Food City Cloud Database...
+          Loading today's fresh groceries...
         </div>
       </div>
     </section>
@@ -1320,8 +1322,8 @@
         <div class="brand-wordmark" style="margin-bottom:8px;">
           <span class="brand-leaf">FC</span> FoodCity Online
         </div>
-        <p>Colombo 07 Flagship Smart Supermarket — powered 24/7 by FastAPI, Persistent Vercel Cloud DB, Real-Time WebSockets, and MobileNetV3 AI Produce Freshness Detection.</p>
-        <p id="footerWsStatus" style="color:#86efac; font-weight:800;">● Live Sync: Connecting...</p>
+        <p>Sri Lanka's trusted neighbourhood supermarket — bringing farm-fresh vegetables, fruits, chilled dairy, bakery &amp; everyday household essentials straight to your doorstep.</p>
+        <p style="color:#86efac; font-weight:800;">● Open Daily: 7:30 AM – 10:00 PM</p>
       </div>
       <div>
         <h4>Shop Categories</h4>
@@ -1329,24 +1331,25 @@
         <button onclick="quickFilter('Dairy & Eggs')">Dairy &amp; Chilled</button>
         <button onclick="quickFilter('Pantry')">Pantry &amp; Spices</button>
         <button onclick="quickFilter('Bakery')">In-Store Bakery</button>
-        <button onclick="quickFilter('DEALS')">AI Grade B Deals (−20%)</button>
+        <button onclick="quickFilter('DEALS')">Today's Value Deals</button>
       </div>
       <div>
         <h4>Customer Services</h4>
         <button onclick="toggleCartDrawer(true)">View Shopping Cart</button>
-        <button onclick="openPortalModal('reorder')">Quick Re-Order</button>
-        <button onclick="openPortalModal('barcodes')">Barcode Price Checker</button>
-        <button onclick="openPortalModal('live')">Live Delivery &amp; Sync Feed</button>
+        <button onclick="openCustomerModal('track')">Track My Order</button>
+        <button onclick="openCustomerModal('reorder')">Quick Re-Order</button>
+        <button onclick="openCustomerModal('help')">Delivery Information &amp; FAQ</button>
       </div>
       <div>
-        <h4>Admin &amp; Developer Tools</h4>
-        <button onclick="openPortalModal('db')">Admin Database Viewer (13 Tables)</button>
-        <a href="/docs" target="_blank">OpenAPI Swagger Docs (/docs)</a>
-        <a href="/health" target="_blank">Cloud Health Check (/health)</a>
+        <h4>Contact &amp; Flagship Store</h4>
+        <p>Food City — Colombo 07 Branch</p>
+        <p>No. 42, Ward Place, Colombo 07</p>
+        <p>Customer Hotline: 011-268-4400</p>
+        <p>Email: care@foodcity.lk</p>
       </div>
     </div>
     <div class="footer-bottom">
-      © 2026 Food City Smart Supermarket Platform • Live Cloud Database Sync Active
+      © 2026 Food City Online — Fresh Groceries Delivered Across Sri Lanka
     </div>
   </footer>
 
@@ -1399,108 +1402,74 @@
     </div>
   </aside>
 
-  <!-- ================= MULTI-TAB MODAL (ADMIN DB / BARCODE / RE-ORDER / LIVE WS) ================= -->
-  <div id="portalModal" class="modal-wrap" onclick="if(event.target===this) closePortalModal()">
-    <div class="modal-box">
+  <!-- ================= CUSTOMER MODAL (TRACK ORDER / RE-ORDER / ACCOUNT / HELP) ================= -->
+  <div id="customerModal" class="modal-wrap" onclick="if(event.target===this) closeCustomerModal()">
+    <div class="modal-box" style="width:760px;">
       <div class="modal-head">
-        <h3>Food City Cloud Portal &amp; Live Database Explorer</h3>
-        <button class="icon-close" onclick="closePortalModal()" aria-label="Close">×</button>
+        <h3>Food City Customer Care &amp; Account</h3>
+        <button class="icon-close" onclick="closeCustomerModal()" aria-label="Close">×</button>
       </div>
       <div class="modal-tabs">
-        <button class="m-tab" data-mtab="db" onclick="switchModalTab('db')">Admin Database Viewer (13 Tables)</button>
-        <button class="m-tab" data-mtab="barcodes" onclick="switchModalTab('barcodes')">Barcode &amp; Things DB</button>
-        <button class="m-tab" data-mtab="reorder" onclick="switchModalTab('reorder')">My Recent Orders (Re-Order)</button>
-        <button class="m-tab" data-mtab="live" onclick="switchModalTab('live')">Live WebSocket &amp; System</button>
+        <button class="m-tab" data-mtab="track" onclick="switchCustomerTab('track')">Track My Order</button>
+        <button class="m-tab" data-mtab="reorder" onclick="switchCustomerTab('reorder')">My Orders &amp; Re-Order</button>
+        <button class="m-tab" data-mtab="account" onclick="switchCustomerTab('account')">My Account</button>
+        <button class="m-tab" data-mtab="help" onclick="switchCustomerTab('help')">Help &amp; Delivery Info</button>
       </div>
 
       <div class="modal-body">
-        <!-- MODAL TAB 1: ADMIN 13-TABLE DATABASE VIEWER -->
-        <div id="mtab-db" class="hidden">
-          <div id="dbAuthBox" style="max-width:440px; margin:12px auto; padding:22px; border:1px solid var(--border); border-radius:16px; background:#fafcfa;">
-            <h4 style="margin:0 0 8px; font-size:17px; color:var(--green-dark);">Admin Database Login</h4>
-            <p style="font-size:12.5px; color:var(--muted); margin:0 0 14px;">
-              Sign in with your Admin credentials to inspect all <strong>13 live Cloud Database tables</strong> (including <code>users</code> with Argon2id <code>password_hash</code>, <code>products</code>, <code>product_barcodes</code>, <code>sales</code>, <code>online_orders</code>, and <code>deliveries</code>).
-            </p>
-            <input id="dbUser" placeholder="Admin Username (e.g. admin)" value="admin" style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px;" />
-            <input id="dbPass" type="password" placeholder="Admin Password" style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:12px;" onkeydown="if(event.key==='Enter') unlockDbViewer()" />
-            <button class="checkout-submit" onclick="unlockDbViewer()">Sign In &amp; Open Live Database</button>
-            <div id="dbAuthErr" style="color:var(--crimson); font-size:12.5px; font-weight:800; margin-top:8px;"></div>
+        <!-- TAB 1: TRACK ORDER -->
+        <div id="mtab-track" class="hidden">
+          <h4 style="margin:0 0 8px; color:var(--green-dark);">Track Your Order Status</h4>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">Enter your Order ID (e.g. <code>ORD-8822</code>) or the mobile number used during checkout.</p>
+          <div style="display:flex; gap:10px; margin-bottom:14px;">
+            <input id="trackQuery" placeholder="Enter Order ID or Mobile Number" style="flex:1; padding:10px 12px; border:1px solid var(--border); border-radius:10px;" onkeydown="if(event.key==='Enter') runOrderTrack()" />
+            <button class="add-cart-btn" style="width:auto; padding:0 20px;" onclick="runOrderTrack()">Track Order</button>
           </div>
-
-          <div id="dbExplorer" class="hidden">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-              <div>
-                <strong style="font-size:16px; color:var(--green-dark);">Live Cloud Database (<span id="dbDriverLabel">-</span>)</strong>
-                <div style="font-size:12px; color:var(--muted);">Click any table card to view live rows. Passwords are stored securely with Argon2id hashing.</div>
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button class="refresh-btn" onclick="refreshDbExplorer()">↻ Refresh Live DB</button>
-                <button class="refresh-btn" onclick="lockDbViewer()">Sign Out</button>
-              </div>
-            </div>
-
-            <div id="dbTableCards" class="stat-grid"></div>
-
-            <div style="border:1px solid var(--border); border-radius:14px; padding:14px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h4 style="margin:0;">Table: <code id="activeTableName" style="color:var(--crimson);">users</code></h4>
-                <span id="activeTableCount" class="live-pill">0 rows</span>
-              </div>
-              <div style="overflow-x:auto;">
-                <table>
-                  <thead id="dbTableHead"></thead>
-                  <tbody id="dbTableBody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <div id="trackResults" style="font-size:13px; color:var(--muted);">Your live order status will appear here.</div>
         </div>
 
-        <!-- MODAL TAB 2: BARCODE LOOKUP & REGISTRY -->
-        <div id="mtab-barcodes" class="hidden">
-          <div style="display:flex; gap:10px; margin-bottom:12px;">
-            <input id="lookupInput" placeholder="Enter EAN-13 / PLU barcode (e.g. 4792024001012 or 4011)" value="4792024001012" style="flex:1; padding:10px 12px; border:1px solid var(--border); border-radius:10px;" />
-            <button class="add-cart-btn" style="width:auto; padding:0 18px;" onclick="runBarcodeLookup()">Lookup Barcode</button>
-          </div>
-          <pre id="lookupResult" style="background:#f8fafc; border:1px solid var(--border); padding:12px; border-radius:10px; font-size:12px; overflow:auto; max-height:170px;">Enter a barcode and click Lookup to query GET /api/v1/barcodes/lookup/{code}</pre>
-          <h4 style="margin:16px 0 8px;">Registered Barcode-to-Thing Mappings (<span id="barcodeCount">0</span>)</h4>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Barcode</th>
-                  <th>Format</th>
-                  <th>Linked Thing (Product)</th>
-                  <th>Category</th>
-                  <th>Daily Rate</th>
-                  <th>Live POS Price</th>
-                  <th>AI Grade</th>
-                </tr>
-              </thead>
-              <tbody id="barcodeRows"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- MODAL TAB 3: RE-ORDER -->
+        <!-- TAB 2: RE-ORDER -->
         <div id="mtab-reorder" class="hidden">
-          <h4 style="margin:0 0 10px; color:var(--green-dark);">Recent Orders Placed From This Device</h4>
-          <div id="recentOrdersList" style="color:var(--muted); font-size:13px;">No orders placed in this browser yet. Place an order and come back here for 1-click Re-Order!</div>
+          <h4 style="margin:0 0 10px; color:var(--green-dark);">My Recent Orders</h4>
+          <div id="recentOrdersList" style="color:var(--muted); font-size:13px;">No orders placed on this device yet. Place an order and come back here for 1-click Re-Order!</div>
         </div>
 
-        <!-- MODAL TAB 4: LIVE WEBSOCKET & SYSTEM -->
-        <div id="mtab-live" class="hidden">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-            <div>
-              <strong style="color:var(--green-dark);">Real-Time WebSocket Broadcast Stream (/ws/live)</strong>
-              <div style="font-size:12px; color:var(--muted);">Manager price updates, AI freshness grading, POS sales, and rider GPS updates stream here live.</div>
+        <!-- TAB 3: CUSTOMER ACCOUNT PROFILE -->
+        <div id="mtab-account" class="hidden">
+          <h4 style="margin:0 0 8px; color:var(--green-dark);">Food City Customer Account</h4>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">Save your details once for faster checkout and instant order tracking.</p>
+          <div style="max-width:460px;">
+            <label style="display:block; font-size:11.5px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Full Name</label>
+            <input id="profName" placeholder="e.g. Kavindi Silva" style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px;" />
+            <label style="display:block; font-size:11.5px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Mobile Number</label>
+            <input id="profPhone" placeholder="e.g. 077-450-9911" style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px;" />
+            <label style="display:block; font-size:11.5px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Default Delivery Address</label>
+            <input id="profAddress" placeholder="House No, Street, Colombo" style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:14px;" />
+            <button class="checkout-submit" onclick="saveCustomerProfile()">Save My Account Details</button>
+          </div>
+        </div>
+
+        <!-- TAB 4: CUSTOMER HELP & DELIVERY INFO -->
+        <div id="mtab-help" class="hidden">
+          <h4 style="margin:0 0 10px; color:var(--green-dark);">Delivery Information &amp; Customer Care</h4>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div style="border:1px solid var(--border); border-radius:12px; padding:14px;">
+              <strong>Same-Day Home Delivery</strong>
+              <p style="font-size:12.5px; color:var(--muted); margin:6px 0 0;">FREE on orders above Rs. 2,500 (Rs. 250 below Rs. 2,500). Delivered across Colombo within 2–3 hours.</p>
             </div>
-            <div style="display:flex; gap:8px;">
-              <a href="/docs" target="_blank" class="refresh-btn" style="text-decoration:none;">OpenAPI Swagger /docs</a>
-              <a href="/health" target="_blank" class="refresh-btn" style="text-decoration:none;">/health</a>
+            <div style="border:1px solid var(--border); border-radius:12px; padding:14px;">
+              <strong>Express 60-Min Delivery</strong>
+              <p style="font-size:12.5px; color:var(--muted); margin:6px 0 0;">Priority dispatch from our Colombo 07 flagship store for urgent fresh groceries.</p>
+            </div>
+            <div style="border:1px solid var(--border); border-radius:12px; padding:14px;">
+              <strong>Click &amp; Collect Pickup</strong>
+              <p style="font-size:12.5px; color:var(--muted); margin:6px 0 0;">Order online for FREE and collect your packed groceries at our Store Pickup Desk in 20 minutes.</p>
+            </div>
+            <div style="border:1px solid var(--border); border-radius:12px; padding:14px;">
+              <strong>Customer Hotline</strong>
+              <p style="font-size:12.5px; color:var(--muted); margin:6px 0 0;">Call <strong>011-268-4400</strong> daily from 7:30 AM – 10:00 PM or email <strong>care@foodcity.lk</strong>.</p>
             </div>
           </div>
-          <div id="wsLog" class="ws-log">Connecting to /ws/live...</div>
         </div>
       </div>
     </div>
@@ -1510,15 +1479,13 @@
 
   <script>
     let products = [];
-    let barcodes = [];
     let rule = { grade_b_discount_pct: 20, block_grade_c: true };
     let activeCategory = 'ALL';
     let deliveryType = 'Same-Day Home Delivery';
     let cart = [];
-    let dbToken = null;
-    let currentDbTable = 'users';
 
     const RECENT_ORDERS_KEY = 'foodcity_recent_orders_v1';
+    const PROFILE_KEY = 'foodcity_customer_profile_v1';
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
@@ -1556,22 +1523,20 @@
 
     async function loadAll(showNotice = false) {
       try {
-        const [pRes, bRes, rRes] = await Promise.all([
+        const [pRes, rRes] = await Promise.all([
           fetch('/api/v1/products'),
-          fetch('/api/v1/barcodes'),
           fetch('/api/v1/rules/markdown')
         ]);
         products = await pRes.json();
-        barcodes = await bRes.json();
         rule = await rRes.json();
         document.getElementById('heroDiscPct').textContent = rule.grade_b_discount_pct || 20;
-        document.getElementById('liveCatalogStat').textContent = `Live Cloud DB • ${products.length} Products`;
+        const availableCount = products.filter(p => !computePrice(p).blocked).length;
+        document.getElementById('liveCatalogStat').textContent = `Fresh Stock Available • ${availableCount} Items`;
         renderCategoryControls();
         renderCatalog();
-        renderBarcodes();
-        if (showNotice) showToast('Live prices & stock synced from Cloud Database!');
-      } catch (e) {
-        document.getElementById('liveCatalogStat').textContent = 'Connection retrying...';
+        if (showNotice) showToast('Latest daily prices & stock refreshed!');
+      } catch (_) {
+        document.getElementById('liveCatalogStat').textContent = 'Refreshing fresh catalog...';
       }
     }
 
@@ -1587,7 +1552,7 @@
 
       const items = [
         { key: 'ALL', label: 'All Products', count: counts.ALL },
-        { key: 'DEALS', label: `AI Deals (−${rule.grade_b_discount_pct || 20}%)`, count: counts.DEALS },
+        { key: 'DEALS', label: `Today's Deals (−${rule.grade_b_discount_pct || 20}%)`, count: counts.DEALS },
         ...cats.map(c => ({ key: c, label: c, count: counts[c] }))
       ];
 
@@ -1609,7 +1574,7 @@
       activeCategory = cat;
       const headings = {
         ALL: 'Shop Fresh & Groceries',
-        DEALS: `AI Freshness Markdown Deals (−${rule.grade_b_discount_pct || 20}%)`
+        DEALS: `Today's Fresh Value Deals (−${rule.grade_b_discount_pct || 20}%)`
       };
       document.getElementById('catalogHeading').textContent = headings[cat] || cat;
       renderCategoryControls();
@@ -1639,7 +1604,7 @@
         if (activeCategory === 'DEALS' && !(info.disc > 0 && !info.blocked)) return false;
         if (activeCategory !== 'ALL' && activeCategory !== 'DEALS' && p.category !== activeCategory) return false;
         if (q) {
-          const hay = `${p.name} ${p.category} ${p.origin} ${p.barcode || ''} ${p.plu || ''}`.toLowerCase();
+          const hay = `${p.name} ${p.category} ${p.origin}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1652,7 +1617,7 @@
       const grid = document.getElementById('productGrid');
       if (list.length === 0) {
         grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:42px; background:#fff; border-radius:16px; border:1px solid var(--border); color:var(--muted); font-weight:700;">
-          No matching items found in the live catalog. Try clearing your search or selecting All Products.
+          No matching products found. Try clearing your search or browsing All Products.
         </div>`;
         return;
       }
@@ -1662,21 +1627,21 @@
         const inCart = cart.find(c => c.product_id === p.id);
         const tag = p.is_loose
           ? (info.blocked
-              ? '<span class="prod-tag tag-c">Grade C • Blocked</span>'
+              ? '<span class="prod-tag tag-c">Temporarily Unavailable</span>'
               : (p.grade === 'B'
-                  ? `<span class="prod-tag tag-b">AI Grade B • −${info.disc}%</span>`
-                  : '<span class="prod-tag tag-a">AI Grade A • Fresh</span>'))
+                  ? `<span class="prod-tag tag-b">Save ${info.disc}% Today</span>`
+                  : '<span class="prod-tag tag-a">Farm Fresh • Grade A</span>'))
           : `<span class="prod-tag tag-sku">${escapeHtml(p.category)}</span>`;
 
         const lowStock = p.stock_qty <= (p.reorder_level || 12);
         const priceHtml = info.blocked
-          ? '<span class="prod-price deal">Unavailable</span>'
+          ? '<span class="prod-price deal">Out of Stock</span>'
           : `<span class="prod-price ${info.disc > 0 ? 'deal' : ''}">Rs. ${info.price.toLocaleString()}</span>
              ${info.disc > 0 ? `<span class="prod-strike">Rs. ${p.price_per_unit.toLocaleString()}</span>` : ''}
              <span class="prod-unit">/ ${escapeHtml(p.unit_label)}</span>`;
 
         const actionHtml = info.blocked
-          ? '<button class="add-cart-btn" disabled>Blocked by AI Quality Check</button>'
+          ? '<button class="add-cart-btn" disabled>Currently Unavailable</button>'
           : (inCart
               ? `<div class="qty-stepper">
                    <button onclick="changeCartQty('${p.id}', -1)">−</button>
@@ -1690,12 +1655,12 @@
             <div class="prod-media">
               <img src="${productImageFor(p)}" alt="${escapeHtml(p.name)}" loading="lazy" />
               ${tag}
-              <span class="stock-tag ${lowStock ? 'low' : ''}">${p.stock_qty} in stock</span>
+              <span class="stock-tag ${lowStock ? 'low' : ''}">${lowStock ? 'Limited Stock' : 'In Stock'}</span>
             </div>
             <div class="prod-body">
               <div class="prod-cat">${escapeHtml(p.category)}</div>
               <div class="prod-name">${escapeHtml(p.name)}</div>
-              <div class="prod-meta">${escapeHtml(p.origin)} • ${escapeHtml(p.barcode || 'PLU ' + (p.plu || ''))}</div>
+              <div class="prod-meta">${escapeHtml(p.origin)}</div>
               <div class="prod-price-row">${priceHtml}</div>
               <div class="prod-cta">${actionHtml}</div>
             </div>
@@ -1789,7 +1754,7 @@
 
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
-      btn.textContent = 'Submitting to Cloud Database...';
+      btn.textContent = 'Placing Your Order...';
       try {
         const payload = {
           customer_name: name,
@@ -1813,13 +1778,13 @@
         const box = document.getElementById('orderReceiptBox');
         box.classList.remove('hidden');
         document.getElementById('orderReceiptText').innerHTML =
-          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong><br/>Saved to Cloud DB (<code>online_orders</code>) and live alert pushed to Food City Admin App!`;
-        showToast(`Order ${order.id} placed successfully!`);
+          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong><br/>Thank you! Our Colombo 07 store team is now preparing your fresh order.`;
+        showToast(`Order ${order.id} confirmed!`);
       } catch (_) {
         showToast('Could not submit order. Please try again.', true);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Place Live Order →';
+        btn.textContent = 'Place Order →';
       }
     }
 
@@ -1831,12 +1796,72 @@
       } catch (_) {}
     }
 
+    function loadCustomerProfile() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+        if (p.name) {
+          document.getElementById('profName').value = p.name;
+          document.getElementById('custName').value = p.name;
+          document.getElementById('accountHdrSmall').textContent = 'HELLO';
+          document.getElementById('accountHdrLabel').textContent = p.name.split(' ')[0].toUpperCase();
+        }
+        if (p.phone) {
+          document.getElementById('profPhone').value = p.phone;
+          document.getElementById('custPhone').value = p.phone;
+          document.getElementById('trackQuery').value = p.phone;
+        }
+        if (p.address) {
+          document.getElementById('profAddress').value = p.address;
+          document.getElementById('custAddress').value = p.address;
+        }
+      } catch (_) {}
+    }
+
+    function saveCustomerProfile() {
+      const name = document.getElementById('profName').value.trim();
+      const phone = document.getElementById('profPhone').value.trim();
+      const address = document.getElementById('profAddress').value.trim();
+      if (!name || !phone) { showToast('Please enter at least your name and mobile number.', true); return; }
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, phone, address }));
+      loadCustomerProfile();
+      showToast('Account details saved!');
+    }
+
+    async function runOrderTrack() {
+      const q = document.getElementById('trackQuery').value.trim();
+      const box = document.getElementById('trackResults');
+      if (q.length < 3) { box.textContent = 'Please enter a valid Order ID or mobile number.'; return; }
+      box.textContent = 'Checking your order status...';
+      try {
+        const res = await fetch('/api/v1/orders/track?q=' + encodeURIComponent(q));
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0) {
+          box.innerHTML = '<div style="padding:14px; border-radius:10px; background:#fef2f2; color:#991b1b; font-weight:700;">No orders found matching "' + escapeHtml(q) + '".</div>';
+          return;
+        }
+        box.innerHTML = rows.map(o => `
+          <div style="border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:10px; background:#fafcfa;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <strong>Order ${escapeHtml(o.id)}</strong>
+              <span class="live-pill" style="text-transform:uppercase;">${escapeHtml(o.status)}</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:6px;">
+              ${escapeHtml(o.customer_name)} • ${escapeHtml(o.placed_at)} • <strong>Rs. ${(o.total || 0).toLocaleString()}</strong> (${escapeHtml(o.payment_method)})
+            </div>
+            <div style="font-size:12px; color:var(--ink); margin-top:4px;">Delivery to: ${escapeHtml(o.address)}</div>
+          </div>
+        `).join('');
+      } catch (_) {
+        box.textContent = 'Could not load order status right now. Please try again.';
+      }
+    }
+
     function renderRecentOrders() {
       const box = document.getElementById('recentOrdersList');
       let list = [];
       try { list = JSON.parse(localStorage.getItem(RECENT_ORDERS_KEY) || '[]'); } catch (_) {}
       if (!list.length) {
-        box.innerHTML = 'No orders placed in this browser yet. Place an order and come back here for 1-click Re-Order!';
+        box.innerHTML = 'No orders placed on this device yet. Place an order and come back here for 1-click Re-Order!';
         return;
       }
       box.innerHTML = list.map((o, idx) => `
@@ -1865,13 +1890,13 @@
         }
         renderCart();
         renderCatalog();
-        closePortalModal();
+        closeCustomerModal();
         toggleCartDrawer(true);
         showToast('Previous order added to your cart!');
       } catch (_) {}
     }
 
-    /* ================= MENUS, DRAWER & MODALS ================= */
+    /* ================= MENUS, DRAWER & CUSTOMER MODAL ================= */
     function closeMenus() {
       document.getElementById('catDropdown').classList.remove('open');
       document.getElementById('deliveryMenu').classList.remove('open');
@@ -1907,162 +1932,47 @@
       if (open) document.getElementById('orderReceiptBox').classList.add('hidden');
     }
 
-    function openPortalModal(tabName) {
+    function openCustomerModal(tabName) {
       closeMenus();
-      document.getElementById('portalModal').classList.add('open');
-      switchModalTab(tabName);
+      document.getElementById('customerModal').classList.add('open');
+      switchCustomerTab(tabName);
     }
 
-    function closePortalModal() {
-      document.getElementById('portalModal').classList.remove('open');
+    function closeCustomerModal() {
+      document.getElementById('customerModal').classList.remove('open');
     }
 
-    function switchModalTab(tabName) {
-      ['db', 'barcodes', 'reorder', 'live'].forEach(t => {
+    function switchCustomerTab(tabName) {
+      ['track', 'reorder', 'account', 'help'].forEach(t => {
         document.getElementById('mtab-' + t).classList.toggle('hidden', t !== tabName);
       });
       document.querySelectorAll('.m-tab').forEach(b => {
         b.classList.toggle('active', b.dataset.mtab === tabName);
       });
       if (tabName === 'reorder') renderRecentOrders();
-      if (tabName === 'db' && dbToken) refreshDbExplorer();
     }
 
-    /* ================= ADMIN LIVE 13-TABLE DATABASE VIEWER ================= */
-    async function unlockDbViewer() {
-      const username = document.getElementById('dbUser').value.trim();
-      const password = document.getElementById('dbPass').value.trim();
-      const errEl = document.getElementById('dbAuthErr');
-      errEl.textContent = '';
-      if (!username || !password) { errEl.textContent = 'Enter admin username and password.'; return; }
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      if (!res.ok) { errEl.textContent = 'Invalid admin credentials.'; return; }
-      const data = await res.json();
-      if (!data.user || data.user.role !== 'admin') { errEl.textContent = 'Admin role required to inspect database tables.'; return; }
-      dbToken = data.access_token;
-      document.getElementById('dbAuthBox').classList.add('hidden');
-      document.getElementById('dbExplorer').classList.remove('hidden');
-      showToast('Admin Database Viewer unlocked!');
-      await refreshDbExplorer();
-    }
-
-    function lockDbViewer() {
-      dbToken = null;
-      document.getElementById('dbPass').value = '';
-      document.getElementById('dbExplorer').classList.add('hidden');
-      document.getElementById('dbAuthBox').classList.remove('hidden');
-    }
-
-    async function refreshDbExplorer() {
-      if (!dbToken) return;
-      const ovRes = await fetch('/api/v1/database/overview', {
-        headers: { 'Authorization': 'Bearer ' + dbToken }
-      });
-      if (!ovRes.ok) { lockDbViewer(); return; }
-      const ov = await ovRes.json();
-      document.getElementById('dbDriverLabel').textContent = ov.database_driver;
-      const entries = Object.entries(ov.tables || {});
-      document.getElementById('dbTableCards').innerHTML = entries.map(([name, count]) => `
-        <button class="stat-box" style="border-color:${name === currentDbTable ? 'var(--green-main)' : 'var(--border)'}; background:${name === currentDbTable ? '#edf8ec' : '#fff'};" onclick="loadDbTable('${name}')">
-          <small>${escapeHtml(name)}</small>
-          <div>${count}</div>
-        </button>
-      `).join('');
-      await loadDbTable(currentDbTable);
-    }
-
-    async function loadDbTable(tableName) {
-      if (!dbToken) return;
-      currentDbTable = tableName;
-      document.querySelectorAll('#dbTableCards .stat-box').forEach(btn => {
-        const label = btn.querySelector('small')?.textContent;
-        const active = label === tableName;
-        btn.style.borderColor = active ? 'var(--green-main)' : 'var(--border)';
-        btn.style.background = active ? '#edf8ec' : '#fff';
-      });
-      const res = await fetch('/api/v1/database/tables/' + encodeURIComponent(tableName), {
-        headers: { 'Authorization': 'Bearer ' + dbToken }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      document.getElementById('activeTableName').textContent = data.table;
-      document.getElementById('activeTableCount').textContent = `${data.count} rows`;
-      const cols = data.columns || [];
-      document.getElementById('dbTableHead').innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
-      if (!data.rows || data.rows.length === 0) {
-        document.getElementById('dbTableBody').innerHTML = `<tr><td colspan="${Math.max(1, cols.length)}" style="color:var(--muted);">No rows in this table yet.</td></tr>`;
-        return;
-      }
-      document.getElementById('dbTableBody').innerHTML = data.rows.map(row => `
-        <tr>${cols.map(c => {
-          const val = row[c];
-          if (c === 'password_hash') return `<td><code style="font-size:11px; color:#15803d; word-break:break-all;">${escapeHtml(val)}</code></td>`;
-          return `<td>${escapeHtml(val)}</td>`;
-        }).join('')}</tr>
-      `).join('');
-    }
-
-    /* ================= BARCODE LOOKUP & REGISTRY ================= */
-    function renderBarcodes() {
-      document.getElementById('barcodeCount').textContent = `${barcodes.length} mappings`;
-      document.getElementById('barcodeRows').innerHTML = barcodes.map(b => `
-        <tr>
-          <td><strong>${escapeHtml(b.barcode_value)}</strong></td>
-          <td>${escapeHtml(b.barcode_type)}</td>
-          <td>${escapeHtml(b.product_name)} <small style="color:var(--muted);">(${escapeHtml(b.product_id)})</small></td>
-          <td>${escapeHtml(b.product_category)}</td>
-          <td>Rs. ${b.price_per_unit}</td>
-          <td><strong>${b.blocked_for_sale ? 'BLOCKED' : 'Rs. ' + b.active_selling_price}</strong></td>
-          <td><strong>Grade ${escapeHtml(b.grade)}</strong></td>
-        </tr>
-      `).join('');
-    }
-
-    async function runBarcodeLookup() {
-      const code = document.getElementById('lookupInput').value.trim();
-      if (!code) return;
-      const res = await fetch('/api/v1/barcodes/lookup/' + encodeURIComponent(code));
-      const data = await res.json();
-      document.getElementById('lookupResult').textContent = JSON.stringify(data, null, 2);
-    }
-
-    /* ================= REAL-TIME WEBSOCKET SYNC ================= */
-    function appendWs(line) {
-      const box = document.getElementById('wsLog');
-      box.textContent = `[${new Date().toLocaleTimeString()}] ${line}\n` + box.textContent;
-    }
-
-    function connectWs() {
+    /* Silent background real-time price & availability refresh */
+    function connectLivePriceSync() {
       try {
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         const ws = new WebSocket(`${proto}//${location.host}/ws/live`);
-        ws.onopen = () => {
-          document.getElementById('footerWsStatus').textContent = '● Live Cloud WebSocket: CONNECTED';
-          appendWs('Connected to Food City /ws/live');
-        };
         ws.onmessage = (ev) => {
-          appendWs(ev.data);
           try {
             const parsed = JSON.parse(ev.data);
-            if (['product_updated', 'produce_grade_updated', 'barcode_mapped'].includes(parsed.event)) {
+            if (['product_updated', 'produce_grade_updated'].includes(parsed.event)) {
               loadAll();
             }
           } catch (_) {}
         };
-        ws.onclose = () => {
-          document.getElementById('footerWsStatus').textContent = '● Live Cloud Sync: Auto-Refresh Active';
-          setTimeout(connectWs, 5000);
-        };
+        ws.onclose = () => setTimeout(connectLivePriceSync, 6000);
       } catch (_) {}
     }
 
+    loadCustomerProfile();
     loadAll();
     renderCart();
-    connectWs();
+    connectLivePriceSync();
   </script>
 </body>
 </html>

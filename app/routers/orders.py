@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -13,6 +13,23 @@ from ..security import record_audit, require_roles
 from ..ws import hub
 
 router = APIRouter(prefix="/api/v1/orders", tags=["Online Orders & Live Alerts"])
+
+
+@router.get("/track", response_model=List[OnlineOrderOut])
+def track_customer_orders(
+    q: str = Query(..., min_length=3, description="Order ID (e.g. ORD-8822) or customer phone number"),
+    db: Session = Depends(get_db),
+):
+    """Public customer-safe order status tracker by Order ID or phone number."""
+    term = q.strip()
+    digits = "".join(ch for ch in term if ch.isdigit())
+    rows = db.query(OnlineOrder).order_by(OnlineOrder.created_at.desc()).all()
+    matched = []
+    for o in rows:
+        o_digits = "".join(ch for ch in o.phone if ch.isdigit())
+        if o.id.lower() == term.lower() or (len(digits) >= 7 and digits in o_digits):
+            matched.append(o)
+    return matched[:10]
 
 
 @router.get("", response_model=List[OnlineOrderOut])

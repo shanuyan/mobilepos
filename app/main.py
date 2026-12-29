@@ -99,6 +99,7 @@ app.include_router(ai.router)
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _PORTAL_HTML = _STATIC_DIR / "portal.html"
+_ADMIN_PORTAL_HTML = _STATIC_DIR / "admin_portal.html"
 if _STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
@@ -107,7 +108,14 @@ if _STATIC_DIR.exists():
 def live_web_portal():
     if _PORTAL_HTML.exists():
         return HTMLResponse(content=_PORTAL_HTML.read_text(encoding="utf-8"))
-    return HTMLResponse("<h1>Food City Smart Supermarket API</h1><p>Visit <a href='/docs'>/docs</a></p>")
+    return HTMLResponse("<h1>Food City Online</h1>")
+
+
+@app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+def admin_database_portal():
+    if _ADMIN_PORTAL_HTML.exists():
+        return HTMLResponse(content=_ADMIN_PORTAL_HTML.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>Food City Admin Console</h1><p>Visit <a href='/docs'>/docs</a></p>")
 
 
 @app.get("/health", tags=["Health"])

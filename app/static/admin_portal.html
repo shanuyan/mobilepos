@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Food City Admin — Live 13-Table Database &amp; Operations Console</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --slate950: #0f172a;
+      --green-dark: #143d0a;
+      --green-main: #4eb245;
+      --crimson: #c8102e;
+      --emerald: #059669;
+      --border: #e2e8f0;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--slate950); }
+    header {
+      background: linear-gradient(120deg, #0f172a 0%, #143d0a 65%, #1e5614 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--green-main); display: grid; place-items: center;
+      font-weight: 900; font-size: 17px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 900; }
+    .brand small { color: #cbd5e1; font-size: 12px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      background: rgba(255,255,255,0.14); color: #fff; text-decoration: none;
+    }
+    .pill.live { background: rgba(16,185,129,0.22); color: #86efac; }
+    .tabs {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 0 24px; display: flex; gap: 18px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none; background: none; padding: 14px 4px; font-size: 13.5px; font-weight: 800;
+      color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: var(--green-dark); border-bottom-color: var(--green-main); }
+    main { max-width: 1240px; margin: 20px auto; padding: 0 20px 48px; }
+    .hidden { display: none !important; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 13.5px; margin-bottom: 10px;
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 16px; font-weight: 800;
+      cursor: pointer; font-size: 13px;
+    }
+    .btn-primary { background: var(--green-main); color: #fff; }
+    .btn-dark { background: var(--slate950); color: #fff; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .stat-box {
+      background: #fff; border: 2px solid var(--border); border-radius: 14px; padding: 12px;
+      text-align: left; cursor: pointer;
+    }
+    .stat-box small { color: var(--muted); font-weight: 800; font-size: 11px; display: block; }
+    .stat-box div { font-size: 22px; font-weight: 900; margin-top: 4px; color: var(--green-dark); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #f8fafc; }
+    .ws-log {
+      background: #0f172a; color: #86efac; font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px; padding: 14px; border-radius: 12px; max-height: 260px; overflow-y: auto; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">FC</div>
+      <div>
+        <h1>Food City Admin &amp; Cloud Database Console</h1>
+        <small>Private Operations Portal • 13 Relational Tables • Barcode Registry • Live WebSocket</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="wsStatus" class="pill">WebSocket: Connecting...</span>
+      <a class="pill" href="/" target="_blank">Customer Storefront</a>
+      <a class="pill" href="/docs" target="_blank">OpenAPI Swagger /docs</a>
+      <a class="pill" href="/health" target="_blank">/health</a>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('db', this)">Database Tables (13)</button>
+    <button class="tab-btn" onclick="switchTab('barcodes', this)">Barcode &amp; Things Registry</button>
+    <button class="tab-btn" onclick="switchTab('live', this)">Live WebSocket Events</button>
+  </nav>
+
+  <main>
+    <section id="tab-db">
+      <div id="dbAuthBox" class="panel" style="max-width:440px; margin:20px auto;">
+        <h3 style="margin-top:0;">Admin Sign In</h3>
+        <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+          Authenticate as System Admin to inspect all 13 Cloud Database tables (including <code>users</code> with Argon2id <code>password_hash</code>, <code>products</code>, <code>product_barcodes</code>, <code>sales</code>, <code>online_orders</code>, <code>deliveries</code>, and <code>audit_logs</code>).
+        </p>
+        <input id="dbUser" placeholder="Admin Username (e.g. admin)" value="admin" />
+        <input id="dbPass" type="password" placeholder="Admin Password" onkeydown="if(event.key==='Enter') unlockDbViewer()" />
+        <button class="btn btn-primary" style="width:100%;" onclick="unlockDbViewer()">Sign In &amp; Open Live Database</button>
+        <div id="dbAuthErr" style="color:var(--crimson); font-size:12.5px; font-weight:800; margin-top:8px;"></div>
+      </div>
+
+      <div id="dbExplorer" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:18px;">Live Cloud Database (<span id="dbDriverLabel">-</span>)</h2>
+            <small style="color:var(--muted);">Click any table card to inspect live rows. Passwords are stored securely with Argon2id hashing.</small>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-dark" onclick="refreshDbExplorer()">↻ Refresh Live DB</button>
+            <button class="btn" style="background:#e2e8f0;" onclick="lockDbViewer()">Sign Out</button>
+          </div>
+        </div>
+
+        <div id="dbTableCards" class="stat-grid"></div>
+
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0;">Table: <code id="activeTableName" style="color:var(--crimson);">users</code></h3>
+            <span id="activeTableCount" style="font-size:12px; font-weight:800; background:#edf8ec; color:#14532d; padding:4px 10px; border-radius:99px;">0 rows</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead id="dbTableHead"></thead>
+              <tbody id="dbTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-barcodes" class="hidden">
+      <div class="panel" style="margin-bottom:16px;">
+        <h3 style="margin-top:0;">Live Barcode Lookup Test (POS Scanner DB)</h3>
+        <div style="display:flex; gap:10px;">
+          <input id="lookupInput" style="margin:0;" placeholder="Enter EAN-13 / PLU barcode (e.g. 4792024001012 or 4011)" value="4792024001012" />
+          <button class="btn btn-dark" style="white-space:nowrap;" onclick="runBarcodeLookup()">Lookup Barcode</button>
+        </div>
+        <pre id="lookupResult" style="background:#f8fafc; border:1px solid var(--border); padding:12px; border-radius:10px; margin-top:12px; font-size:12px; overflow:auto;">Click Lookup to query GET /api/v1/barcodes/lookup/{code}</pre>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">Registered Barcode-to-Thing Mappings (<code>product_barcodes</code>)</h3>
+          <span id="barcodeCount" style="font-size:12px; font-weight:800; color:var(--emerald);">0 mappings</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Barcode</th>
+                <th>Format</th>
+                <th>Linked Thing (Product)</th>
+                <th>Category</th>
+                <th>Daily Rate</th>
+                <th>Live POS Price</th>
+                <th>AI Grade</th>
+              </tr>
+            </thead>
+            <tbody id="barcodeRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-live" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0;">Real-Time WebSocket Broadcast Stream (/ws/live)</h3>
+        <p style="font-size:13px; color:var(--muted);">
+          Live events from the Flutter Mobile App (Manager AI Freshness grades, daily rates, POS sales, delivery rider GPS) and Customer Online Storefront orders stream here.
+        </p>
+        <div id="wsLog" class="ws-log">Connecting to /ws/live...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let dbToken = null;
+    let currentDbTable = 'users';
+
+    function escapeHtml(val) {
+      const s = (val === null || val === undefined) ? '' : (typeof val === 'object' ? JSON.stringify(val) : String(val));
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function switchTab(id, btn) {
+      ['db', 'barcodes', 'live'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== id));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (id === 'barcodes') loadBarcodes();
+    }
+
+    async function unlockDbViewer() {
+      const username = document.getElementById('dbUser').value.trim();
+      const password = document.getElementById('dbPass').value.trim();
+      const errEl = document.getElementById('dbAuthErr');
+      errEl.textContent = '';
+      if (!username || !password) { errEl.textContent = 'Enter admin username and password.'; return; }
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      if (!res.ok) { errEl.textContent = 'Invalid admin credentials.'; return; }
+      const data = await res.json();
+      if (!data.user || data.user.role !== 'admin') { errEl.textContent = 'Admin role required.'; return; }
+      dbToken = data.access_token;
+      document.getElementById('dbAuthBox').classList.add('hidden');
+      document.getElementById('dbExplorer').classList.remove('hidden');
+      await refreshDbExplorer();
+    }
+
+    function lockDbViewer() {
+      dbToken = null;
+      document.getElementById('dbPass').value = '';
+      document.getElementById('dbExplorer').classList.add('hidden');
+      document.getElementById('dbAuthBox').classList.remove('hidden');
+    }
+
+    async function refreshDbExplorer() {
+      if (!dbToken) return;
+      const ovRes = await fetch('/api/v1/database/overview', { headers: { 'Authorization': 'Bearer ' + dbToken } });
+      if (!ovRes.ok) { lockDbViewer(); return; }
+      const ov = await ovRes.json();
+      document.getElementById('dbDriverLabel').textContent = ov.database_driver;
+      const entries = Object.entries(ov.tables || {});
+      document.getElementById('dbTableCards').innerHTML = entries.map(([name, count]) => `
+        <button class="stat-box" style="border-color:${name === currentDbTable ? 'var(--green-main)' : 'var(--border)'}; background:${name === currentDbTable ? '#edf8ec' : '#fff'};" onclick="loadDbTable('${name}')">
+          <small>${escapeHtml(name)}</small>
+          <div>${count}</div>
+        </button>
+      `).join('');
+      await loadDbTable(currentDbTable);
+    }
+
+    async function loadDbTable(tableName) {
+      if (!dbToken) return;
+      currentDbTable = tableName;
+      document.querySelectorAll('#dbTableCards .stat-box').forEach(btn => {
+        const active = btn.querySelector('small')?.textContent === tableName;
+        btn.style.borderColor = active ? 'var(--green-main)' : 'var(--border)';
+        btn.style.background = active ? '#edf8ec' : '#fff';
+      });
+      const res = await fetch('/api/v1/database/tables/' + encodeURIComponent(tableName), {
+        headers: { 'Authorization': 'Bearer ' + dbToken }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('activeTableName').textContent = data.table;
+      document.getElementById('activeTableCount').textContent = `${data.count} rows`;
+      const cols = data.columns || [];
+      document.getElementById('dbTableHead').innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+      if (!data.rows || data.rows.length === 0) {
+        document.getElementById('dbTableBody').innerHTML = `<tr><td colspan="${Math.max(1, cols.length)}" style="color:var(--muted);">No rows yet.</td></tr>`;
+        return;
+      }
+      document.getElementById('dbTableBody').innerHTML = data.rows.map(row => `
+        <tr>${cols.map(c => {
+          const val = row[c];
+          if (c === 'password_hash') return `<td><code style="font-size:11px; color:#059669; word-break:break-all;">${escapeHtml(val)}</code></td>`;
+          return `<td>${escapeHtml(val)}</td>`;
+        }).join('')}</tr>
+      `).join('');
+    }
+
+    async function loadBarcodes() {
+      const res = await fetch('/api/v1/barcodes');
+      const barcodes = await res.json();
+      document.getElementById('barcodeCount').textContent = `${barcodes.length} mappings`;
+      document.getElementById('barcodeRows').innerHTML = barcodes.map(b => `
+        <tr>
+          <td><strong>${escapeHtml(b.barcode_value)}</strong></td>
+          <td>${escapeHtml(b.barcode_type)}</td>
+          <td>${escapeHtml(b.product_name)} <small style="color:var(--muted);">(${escapeHtml(b.product_id)})</small></td>
+          <td>${escapeHtml(b.product_category)}</td>
+          <td>Rs. ${b.price_per_unit}</td>
+          <td><strong>${b.blocked_for_sale ? 'BLOCKED' : 'Rs. ' + b.active_selling_price}</strong></td>
+          <td><strong>Grade ${escapeHtml(b.grade)}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    async function runBarcodeLookup() {
+      const code = document.getElementById('lookupInput').value.trim();
+      if (!code) return;
+      const res = await fetch('/api/v1/barcodes/lookup/' + encodeURIComponent(code));
+      const data = await res.json();
+      document.getElementById('lookupResult').textContent = JSON.stringify(data, null, 2);
+    }
+
+    function appendWs(line) {
+      const box = document.getElementById('wsLog');
+      box.textContent = `[${new Date().toLocaleTimeString()}] ${line}\n` + box.textContent;
+    }
+
+    function connectWs() {
+      try {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${proto}//${location.host}/ws/live`);
+        ws.onopen = () => {
+          const el = document.getElementById('wsStatus');
+          el.textContent = 'WebSocket: LIVE';
+          el.classList.add('live');
+          appendWs('Connected to /ws/live');
+        };
+        ws.onmessage = (ev) => appendWs(ev.data);
+        ws.onclose = () => {
+          const el = document.getElementById('wsStatus');
+          el.textContent = 'WebSocket: Reconnecting...';
+          el.classList.remove('live');
+          setTimeout(connectWs, 4000);
+        };
+      } catch (_) {}
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>
