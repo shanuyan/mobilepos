@@ -23,7 +23,11 @@ def test_health_and_openapi_docs():
     with TestClient(app) as client:
         portal = client.get("/")
         assert portal.status_code == 200
-        assert "Food City Smart Supermarket Platform" in portal.text
+        assert "Food City Online" in portal.text
+        assert "Admin Database Viewer" not in portal.text
+        admin_portal = client.get("/admin")
+        assert admin_portal.status_code == 200
+        assert "Food City Admin" in admin_portal.text
 
         h = client.get("/health")
         assert h.status_code == 200
