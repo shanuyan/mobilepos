@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import time
 from pathlib import Path
-from typing import Generator
+from typing import Generator, Optional
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -15,6 +16,8 @@ CLOUD_SQLITE_PATH = "/tmp/foodcity_cloud.db"
 CLOUD_SNAP_PATH = "/tmp/foodcity_cloud_snap.db"
 BLOB_DB_KEY = "foodcity_cloud.db"
 _last_blob_status = "not-applicable"
+_last_blob_etag: Optional[str] = None
+_last_etag_check_ts: float = 0.0
 
 
 def blob_sync_status() -> str:
@@ -68,8 +71,8 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 
 async def hydrate_cloud_db_from_blob() -> bool:
-    """Downloads persisted SQLite database snapshot from private Vercel Blob on cold start."""
-    global _last_blob_status
+    """Downloads persisted SQLite database snapshot from private Vercel Blob on cold start or ETag change."""
+    global _last_blob_status, _last_blob_etag, _last_etag_check_ts
     if not using_vercel_blob_sqlite():
         return False
     try:
@@ -77,9 +80,13 @@ async def hydrate_cloud_db_from_blob() -> bool:
 
         result = await blob.get_blob(BLOB_DB_KEY, access="private")
         body = getattr(result, "body", None)
+        meta = getattr(result, "metadata", None)
+        etag = getattr(meta, "etag", None) or getattr(result, "etag", None)
         if body and len(body) > 1024:
             engine.dispose()
             Path(CLOUD_SQLITE_PATH).write_bytes(body)
+            _last_blob_etag = etag
+            _last_etag_check_ts = time.monotonic()
             _last_blob_status = f"hydrated ({len(body)} bytes)"
             return True
         _last_blob_status = "empty-blob-seeded-fresh"
@@ -91,9 +98,31 @@ async def hydrate_cloud_db_from_blob() -> bool:
     return False
 
 
+async def sync_cloud_db_if_stale(force: bool = False) -> bool:
+    """Checks Vercel Blob ETag so multiple serverless instances stay 100% consistent across Website & Mobile App."""
+    global _last_etag_check_ts
+    if not using_vercel_blob_sqlite():
+        return False
+    now = time.monotonic()
+    if not force and (now - _last_etag_check_ts) < 2.0:
+        return False
+    try:
+        from vercel import blob  # type: ignore
+
+        meta = await blob.head_blob(BLOB_DB_KEY)
+        _last_etag_check_ts = now
+        remote_etag = getattr(meta, "etag", None)
+        if remote_etag and remote_etag != _last_blob_etag:
+            return await hydrate_cloud_db_from_blob()
+    except Exception as exc:
+        _last_etag_check_ts = now
+        print(f"[cloud-db] head_blob note: {type(exc).__name__}: {exc}", flush=True)
+    return False
+
+
 async def persist_cloud_db_to_blob() -> bool:
     """Atomically snapshots SQLite DB via sqlite3 backup() and saves it to private Vercel Blob."""
-    global _last_blob_status
+    global _last_blob_status, _last_blob_etag, _last_etag_check_ts
     if not using_vercel_blob_sqlite():
         return False
     if not Path(CLOUD_SQLITE_PATH).exists():
@@ -110,7 +139,7 @@ async def persist_cloud_db_to_blob() -> bool:
             src.close()
 
         data = Path(CLOUD_SNAP_PATH).read_bytes()
-        await blob.put_blob(
+        uploaded = await blob.put_blob(
             BLOB_DB_KEY,
             data,
             access="private",
@@ -119,6 +148,8 @@ async def persist_cloud_db_to_blob() -> bool:
             allow_overwrite=True,
             cache_control_max_age=0,
         )
+        _last_blob_etag = getattr(uploaded, "etag", _last_blob_etag)
+        _last_etag_check_ts = time.monotonic()
         _last_blob_status = f"persisted ({len(data)} bytes)"
         return True
     except Exception as exc:

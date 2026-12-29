@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import OnlineOrder, User
+from ..models import CustomerAccount, MarkdownRule, OnlineOrder, Product, StockMovement, User
 from ..schemas import OnlineOrderCreate, OnlineOrderOut, OnlineOrderStatusUpdate
 from ..security import record_audit, require_roles
 from ..ws import hub
@@ -43,6 +43,37 @@ def list_orders(
 @router.post("", response_model=OnlineOrderOut, status_code=201)
 async def place_online_order(body: OnlineOrderCreate, db: Session = Depends(get_db)):
     order_id = f"ORD-{8822 + db.query(OnlineOrder).count()}"
+    rule = db.get(MarkdownRule, 1)
+    block_c = rule.block_grade_c if rule else True
+
+    # Validate Grade C block + deduct live product stock + record stock movement
+    for it in body.items:
+        pid = it.get("product_id")
+        prod = db.get(Product, str(pid)) if pid else None
+        if prod is None and it.get("name"):
+            prod = db.query(Product).filter(Product.name == str(it.get("name"))).first()
+        if prod is not None:
+            if prod.is_loose and prod.grade == "C" and block_c:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f'"{prod.name}" is currently unavailable due to quality grading.',
+                )
+            qty_raw = it.get("qty", 1)
+            try:
+                deduct = max(1, int(round(float(qty_raw))))
+            except Exception:
+                deduct = 1
+            prod.stock_qty = max(0, prod.stock_qty - deduct)
+            db.add(
+                StockMovement(
+                    product_id=prod.id,
+                    delta=-deduct,
+                    new_stock_qty=prod.stock_qty,
+                    reason=f"Online Order {order_id}",
+                    actor=body.customer_name.strip() or "Online Customer",
+                )
+            )
+
     order = OnlineOrder(
         id=order_id,
         customer_name=body.customer_name.strip(),
@@ -50,12 +81,18 @@ async def place_online_order(body: OnlineOrderCreate, db: Session = Depends(get_
         address=body.address.strip(),
         placed_at=datetime.now().strftime("Today %H:%M"),
         payment_method=body.payment_method,
-        payment_verified=True,
+        payment_verified=body.payment_method != "Cash on Delivery",
         status="placed",
         items_json=body.items,
         total=body.total,
     )
     db.add(order)
+
+    # Award loyalty points if customer has a registered account
+    cust = db.query(CustomerAccount).filter(CustomerAccount.phone == body.phone.strip()).first()
+    if cust is not None:
+        cust.loyalty_points += max(1, body.total // 100)
+
     record_audit(
         db,
         None,

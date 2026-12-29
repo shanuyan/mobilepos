@@ -5,9 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import User
+from ..models import CustomerAccount, User
 from ..schemas import (
     CompletePasswordChangeRequest,
+    CustomerLoginRequest,
+    CustomerOut,
+    CustomerRegisterRequest,
     ForgotPasswordRequest,
     LoginRequest,
     PinLoginRequest,
@@ -118,3 +121,50 @@ def complete_password_change(
     record_audit(db, user, "Password Updated", user.username, "Staff set a new private password")
     db.commit()
     return UserOut(**serialize_user(user))
+
+
+@router.post("/customer/register", response_model=CustomerOut, status_code=201)
+def register_customer(body: CustomerRegisterRequest, db: Session = Depends(get_db)):
+    clean_email = body.email.strip().lower()
+    clean_phone = body.phone.strip()
+    if db.query(CustomerAccount).filter(CustomerAccount.email == clean_email).first():
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    if db.query(CustomerAccount).filter(CustomerAccount.phone == clean_phone).first():
+        raise HTTPException(status_code=409, detail="An account with this phone number already exists")
+    cust_id = f"CUST-{1001 + db.query(CustomerAccount).count()}"
+    cust = CustomerAccount(
+        id=cust_id,
+        name=body.name.strip(),
+        phone=clean_phone,
+        email=clean_email,
+        password_hash=hash_secret(body.password.strip()),
+        default_address=body.default_address.strip(),
+        loyalty_points=50,  # Welcome bonus points
+    )
+    db.add(cust)
+    record_audit(
+        db,
+        None,
+        "Customer Registered",
+        cust_id,
+        f"{cust.name} ({cust.phone})",
+        fallback_username=clean_email,
+        fallback_role="customer",
+    )
+    db.commit()
+    db.refresh(cust)
+    return cust
+
+
+@router.post("/customer/login", response_model=CustomerOut)
+def login_customer(body: CustomerLoginRequest, db: Session = Depends(get_db)):
+    clean = body.identifier.strip()
+    lower = clean.lower()
+    cust = (
+        db.query(CustomerAccount)
+        .filter((CustomerAccount.email == lower) | (CustomerAccount.phone == clean))
+        .first()
+    )
+    if cust is None or not verify_secret(body.password.strip(), cust.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid mobile/email or password")
+    return cust

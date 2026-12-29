@@ -274,8 +274,34 @@ class OnlineOrderCreate(BaseModel):
     total: int = Field(..., ge=0)
 
 
+class CustomerRegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    phone: str = Field(..., min_length=7, max_length=32)
+    email: str = Field(..., min_length=4, max_length=160)
+    password: str = Field(..., min_length=4, max_length=128)
+    default_address: str = ""
+
+
+class CustomerLoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=3)  # phone or email
+    password: str = Field(..., min_length=4)
+
+
+class CustomerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    phone: str
+    email: str
+    default_address: str
+    loyalty_points: int
+
+
 class OnlineOrderStatusUpdate(BaseModel):
-    status: str = Field(..., pattern="^(placed|verified|ready_for_dispatch|rejected)$")
+    status: str = Field(
+        ...,
+        pattern="^(placed|verified|ready_for_dispatch|out_for_delivery|delivered|rejected)$",
+    )
 
 
 class OnlineOrderOut(BaseModel):

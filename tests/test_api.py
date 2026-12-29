@@ -375,3 +375,81 @@ def test_barcode_registry_manager_publish_grade_and_db_overview():
         assert events.status_code == 200
         assert len(events.json()) >= 2
         assert client.delete(f"/api/v1/barcodes/{barcode_id}", headers=admin_hdr).status_code == 200
+
+
+def test_full_customer_order_stock_deduction_and_rider_delivery_lifecycle():
+    with TestClient(app) as client:
+        admin_hdr = _auth_header(client, "admin")
+        rider_hdr = _auth_header(client, "delivery")
+
+        # 1. Customer registers & logs in against real `customers` DB table
+        reg = client.post(
+            "/api/v1/auth/customer/register",
+            json={
+                "name": "Dinithi Fernando",
+                "phone": "077-991-2233",
+                "email": "dinithi@example.lk",
+                "password": "mypassword",
+                "default_address": "10 Barnes Place, Colombo 07",
+            },
+        )
+        assert reg.status_code == 201, reg.text
+        assert reg.json()["loyalty_points"] == 50
+
+        login = client.post(
+            "/api/v1/auth/customer/login",
+            json={"identifier": "077-991-2233", "password": "mypassword"},
+        )
+        assert login.status_code == 200, login.text
+        assert login.json()["name"] == "Dinithi Fernando"
+
+        # 2. Place Online Order -> verifies real stock deduction in `products` table
+        before_prods = {p["id"]: p["stock_qty"] for p in client.get("/api/v1/products").json()}
+        order_res = client.post(
+            "/api/v1/orders",
+            json={
+                "customer_name": "Dinithi Fernando",
+                "phone": "077-991-2233",
+                "address": "[Same-Day Home Delivery] 10 Barnes Place, Colombo 07",
+                "payment_method": "LankaQR",
+                "items": [{"product_id": "PRD-005", "name": "Kotmale Fresh Milk 1L", "qty": 2, "qtyLabel": "2 x 1L", "price": 1040}],
+                "total": 1040,
+            },
+        )
+        assert order_res.status_code == 201, order_res.text
+        order_id = order_res.json()["id"]
+
+        after_prods = {p["id"]: p["stock_qty"] for p in client.get("/api/v1/products").json()}
+        assert after_prods["PRD-005"] == before_prods["PRD-005"] - 2
+
+        # 3. Admin verifies -> packs -> dispatches to verified Rider -> OnlineOrder -> out_for_delivery
+        assert client.patch(f"/api/v1/orders/{order_id}/status", json={"status": "verified"}, headers=admin_hdr).status_code == 200
+        assert client.patch(f"/api/v1/orders/{order_id}/status", json={"status": "ready_for_dispatch"}, headers=admin_hdr).status_code == 200
+
+        del_res = client.post(
+            "/api/v1/deliveries",
+            headers=admin_hdr,
+            json={
+                "bill_id": order_id,
+                "assigned_rider_id": "USR-06",
+                "customer_name": "Dinithi Fernando",
+                "customer_phone": "077-991-2233",
+                "delivery_address": "10 Barnes Place, Colombo 07",
+                "latitude": 6.9125,
+                "longitude": 79.8635,
+                "payment_method": "LankaQR",
+                "is_paid": True,
+                "total_amount": 1040,
+                "items": [{"name": "Kotmale Fresh Milk 1L", "meta": "2 x 1L", "finalPrice": 1040}],
+            },
+        )
+        assert del_res.status_code == 201, del_res.text
+        del_id = del_res.json()["id"]
+
+        track1 = client.get(f"/api/v1/orders/track?q={order_id}").json()
+        assert len(track1) == 1 and track1[0]["status"] == "out_for_delivery"
+
+        # 4. Rider marks Delivered -> Customer Track Order automatically shows DELIVERED!
+        assert client.patch(f"/api/v1/deliveries/{del_id}/status", json={"status": "delivered"}, headers=rider_hdr).status_code == 200
+        track2 = client.get(f"/api/v1/orders/track?q={order_id}").json()
+        assert len(track2) == 1 and track2[0]["status"] == "delivered"

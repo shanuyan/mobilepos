@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ..database import active_database_driver, get_db
 from ..models import (
     AuditLog,
+    CustomerAccount,
     Delivery,
     DemandForecast,
     FreshnessGradeEvent,
@@ -193,6 +194,7 @@ def get_database_overview(
         status="connected",
         tables={
             "users": db.query(User).count(),
+            "customers": db.query(CustomerAccount).count(),
             "products": db.query(Product).count(),
             "product_barcodes": db.query(ProductBarcode).count(),
             "sales": db.query(Sale).count(),
@@ -211,6 +213,7 @@ def get_database_overview(
 
 _TABLE_MODEL_MAP = {
     "users": User,
+    "customers": CustomerAccount,
     "products": Product,
     "product_barcodes": ProductBarcode,
     "sales": Sale,

@@ -17,6 +17,7 @@ from .database import (
     engine,
     hydrate_cloud_db_from_blob,
     persist_cloud_db_to_blob,
+    sync_cloud_db_if_stale,
     using_vercel_blob_sqlite,
 )
 from .routers import admin, ai, auth, barcodes, deliveries, orders, products, sales, users
@@ -76,10 +77,20 @@ app.add_middleware(
 
 @app.middleware("http")
 async def cloud_db_sync_middleware(request: Request, call_next):
-    await ensure_database_ready()
+    path = request.url.path
+    is_static = path.startswith("/static/")
+    if not is_static:
+        await ensure_database_ready()
+        if using_vercel_blob_sqlite() and (path.startswith("/api/") or path == "/health"):
+            refreshed = await sync_cloud_db_if_stale(
+                force=request.method in ("POST", "PUT", "PATCH", "DELETE")
+            )
+            if refreshed:
+                Base.metadata.create_all(bind=engine)
     response = await call_next(request)
     if (
-        using_vercel_blob_sqlite()
+        not is_static
+        and using_vercel_blob_sqlite()
         and request.method in ("POST", "PUT", "PATCH", "DELETE")
         and response.status_code < 400
     ):

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Delivery, User
+from ..models import Delivery, OnlineOrder, User
 from ..schemas import (
     DeliveryCreate,
     DeliveryLocationUpdate,
@@ -75,6 +75,10 @@ async def create_delivery(
         note=body.note,
     )
     db.add(task)
+    # If this delivery dispatches an Online Order, move OnlineOrder -> out_for_delivery
+    linked_order = db.get(OnlineOrder, body.bill_id)
+    if linked_order is not None:
+        linked_order.status = "out_for_delivery"
     record_audit(db, actor, "Delivery Dispatched", del_id, f"Rider={rider.name}, Customer={task.customer_name}")
     db.commit()
     db.refresh(task)
@@ -119,6 +123,9 @@ async def update_delivery_status(
         task.route_progress = 1.0
         task.rider_lat = task.latitude
         task.rider_lng = task.longitude
+        linked_order = db.get(OnlineOrder, task.bill_id)
+        if linked_order is not None:
+            linked_order.status = "delivered"
 
     record_audit(db, actor, "Delivery Status Updated", task.id, f"Status -> {task.status}")
     db.commit()
