@@ -30,4 +30,4 @@ include-package-data = true
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["static/*.html", "ml_models/*.json"]
+app = ["static/*.html", "static/images/*", "ml_models/*.json"]

@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .database import (
@@ -96,7 +97,10 @@ app.include_router(deliveries.router)
 app.include_router(admin.router)
 app.include_router(ai.router)
 
-_PORTAL_HTML = Path(__file__).resolve().parent / "static" / "portal.html"
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+_PORTAL_HTML = _STATIC_DIR / "portal.html"
+if _STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
