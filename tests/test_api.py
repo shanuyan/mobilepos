@@ -296,10 +296,31 @@ def test_websocket_live_order_and_rider_gps_broadcast():
             assert evt2["data"]["delivery_id"] == "DEL-300"
             assert evt2["data"]["route_progress"] == 0.65
 
-        # 3. Forecast run & Audit log recorded
+        # 3. Forecast run, Approve PO -> Distributor receives Restock Alert & responds + restocks!
+        dist_hdr = _auth_header(client, "distributor")
         fc = client.post("/api/v1/forecasts/run", headers=admin_hdr)
         assert fc.status_code == 200
         assert len(fc.json()) >= 3
+        first_fc_id = fc.json()[0]["id"]
+        before_alerts = len(client.get("/api/v1/restock-alerts", headers=dist_hdr).json())
+        po_res = client.post(f"/api/v1/forecasts/{first_fc_id}/approve-po", headers=admin_hdr)
+        assert po_res.status_code == 200 and po_res.json()["po_approved"] is True
+        after_alerts = client.get("/api/v1/restock-alerts", headers=dist_hdr).json()
+        assert len(after_alerts) == before_alerts + 1
+        new_alert_id = after_alerts[0]["id"]
+        resp_res = client.patch(
+            f"/api/v1/restock-alerts/{new_alert_id}",
+            headers=dist_hdr,
+            json={"status": "dispatched", "distributor_response": "Truck leaving depot now"},
+        )
+        assert resp_res.status_code == 200 and resp_res.json()["status"] == "dispatched"
+        restock_res = client.post(
+            "/api/v1/products/PRD-005/adjust-stock",
+            headers=dist_hdr,
+            json={"delta": 20, "reason": "Distributor restock delivery"},
+        )
+        assert restock_res.status_code == 200
+
         logs = client.get("/api/v1/audit-logs", headers=admin_hdr)
         assert logs.status_code == 200
         assert len(logs.json()) >= 3

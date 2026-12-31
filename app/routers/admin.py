@@ -111,9 +111,32 @@ async def approve_forecast_po(
         raise HTTPException(status_code=404, detail="Forecast family not found")
     row.po_approved = True
     row.po_sent_at = datetime.now().strftime("Today %H:%M")
-    record_audit(db, admin, "Purchase Order Approved", row.family_name, f"7-day qty={row.seven_day_total} {row.unit}")
+
+    # Automatically dispatch a live Supplier Restock Alert so Distributor receives the PO!
+    suggested_qty = max(15, (row.daily_avg_forecast * row.lead_time_days) + row.safety_stock - row.current_stock + 12)
+    alert_id = f"SUP-{103 + db.query(SupplierRestockAlert).count()}"
+    alert = SupplierRestockAlert(
+        id=alert_id,
+        product_name=f"[PO] {row.family_name}",
+        current_stock=row.current_stock,
+        requested_qty=suggested_qty,
+        sent_at=row.po_sent_at,
+        status="pending",
+    )
+    db.add(alert)
+
+    record_audit(db, admin, "Purchase Order Approved", row.family_name, f"7-day qty={row.seven_day_total} {row.unit} -> Alert {alert_id}")
     db.commit()
-    await hub.broadcast("po_approved", {"family_name": row.family_name, "po_sent_at": row.po_sent_at})
+    await hub.broadcast("po_approved", {"family_name": row.family_name, "po_sent_at": row.po_sent_at, "alert_id": alert_id})
+    await hub.broadcast(
+        "restock_created",
+        {
+            "alert_id": alert.id,
+            "product_name": alert.product_name,
+            "requested_qty": alert.requested_qty,
+            "status": alert.status,
+        },
+    )
     return row
 
 
