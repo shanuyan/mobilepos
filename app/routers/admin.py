@@ -231,13 +231,15 @@ _TABLE_MODEL_MAP = {
 
 def _serialize_db_row(table_name: str, obj) -> dict:
     if table_name == "users":
+        raw_hash = obj.password_hash or ""
+        safe_hash = f"{raw_hash[:34]}••••[Argon2id-salted]" if len(raw_hash) > 36 else raw_hash
         return {
             "id": obj.id,
             "username": obj.username,
             "name": obj.name,
             "role": obj.role,
-            "pin_display": obj.pin_display,
-            "password_hash": obj.password_hash,
+            "shift_pin": "•••• (Argon2id)",
+            "password_hash": safe_hash,
             "email": obj.email,
             "phone": obj.phone,
             "counter": obj.counter,
@@ -245,6 +247,19 @@ def _serialize_db_row(table_name: str, obj) -> dict:
             "last_login": obj.last_login,
             "driver_verification_status": obj.driver_verification_status,
             "vehicle_plate": obj.vehicle_plate,
+        }
+    if table_name == "customers":
+        raw_hash = obj.password_hash or ""
+        safe_hash = f"{raw_hash[:34]}••••[Argon2id-salted]" if len(raw_hash) > 36 else raw_hash
+        return {
+            "id": obj.id,
+            "name": obj.name,
+            "phone": obj.phone,
+            "email": obj.email,
+            "password_hash": safe_hash,
+            "default_address": obj.default_address,
+            "loyalty_points": obj.loyalty_points,
+            "created_at": obj.created_at.isoformat(timespec="seconds") if isinstance(obj.created_at, datetime) else obj.created_at,
         }
     out = {}
     for col in obj.__table__.columns:

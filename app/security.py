@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import re
+import time
 from typing import Iterable, Optional
 
 import jwt
@@ -14,8 +16,55 @@ from .config import get_settings
 from .database import get_db
 from .models import AuditLog, User
 
-_ph = PasswordHasher()
+# OWASP-recommended Argon2id hashing parameters (64 MiB memory, 3 iterations, 4 lanes)
+_ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4)
 _bearer = HTTPBearer(auto_error=False)
+
+# In-memory brute-force lockout guard (5 consecutive failed attempts -> 60s lockout)
+_FAILED_LOGINS: dict[str, list[float]] = {}
+_MAX_LOGIN_ATTEMPTS = 5
+_LOCKOUT_SECONDS = 60
+
+
+def validate_strong_password(plain: str) -> None:
+    """Enforces enterprise password policy: >=8 chars, uppercase, lowercase, digit, special char."""
+    pw = plain.strip()
+    if (
+        len(pw) < 8
+        or not re.search(r"[A-Z]", pw)
+        or not re.search(r"[a-z]", pw)
+        or not re.search(r"\d", pw)
+        or not re.search(r"[^A-Za-z0-9]", pw)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Weak password: must be at least 8 characters and include "
+                "uppercase (A-Z), lowercase (a-z), number (0-9), and special character (!@#$%^&*)."
+            ),
+        )
+
+
+def check_login_rate_limit(key: str) -> None:
+    now = time.monotonic()
+    attempts = [ts for ts in _FAILED_LOGINS.get(key, []) if (now - ts) < _LOCKOUT_SECONDS]
+    _FAILED_LOGINS[key] = attempts
+    if len(attempts) >= _MAX_LOGIN_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Account temporarily locked after {_MAX_LOGIN_ATTEMPTS} failed attempts. Try again in {_LOCKOUT_SECONDS}s.",
+        )
+
+
+def record_failed_login(key: str) -> None:
+    now = time.monotonic()
+    attempts = [ts for ts in _FAILED_LOGINS.get(key, []) if (now - ts) < _LOCKOUT_SECONDS]
+    attempts.append(now)
+    _FAILED_LOGINS[key] = attempts
+
+
+def clear_failed_logins(key: str) -> None:
+    _FAILED_LOGINS.pop(key, None)
 
 
 def hash_secret(plain: str) -> str:

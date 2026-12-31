@@ -1715,8 +1715,8 @@
               <input id="regEmail" type="email" placeholder="e.g. kavindi@email.com" style="width:100%; padding:10px 12px; border:1px solid var(--border-strong); border-radius:11px; margin-bottom:10px;" />
               <label style="display:block; font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Delivery Address</label>
               <input id="regAddress" placeholder="House No, Street, Colombo" style="width:100%; padding:10px 12px; border:1px solid var(--border-strong); border-radius:11px; margin-bottom:10px;" />
-              <label style="display:block; font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Create Password (min 4 chars)</label>
-              <input id="regPass" type="password" placeholder="Choose a password" style="width:100%; padding:10px 12px; border:1px solid var(--border-strong); border-radius:11px; margin-bottom:12px;" />
+              <label style="display:block; font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Create Strong Password (8+ chars: A-Z, a-z, 0-9, !@#$)</label>
+              <input id="regPass" type="password" placeholder="e.g. FoodCity@2026!" style="width:100%; padding:10px 12px; border:1px solid var(--border-strong); border-radius:11px; margin-bottom:12px;" />
               <button class="checkout-submit" onclick="submitCustomerRegister()">Create Account &amp; Claim 50 Points</button>
               <div id="custRegErr" style="color:var(--crimson); font-size:12.5px; font-weight:800; margin-top:8px;"></div>
             </div>
@@ -2273,8 +2273,8 @@
       const password = document.getElementById('regPass').value.trim();
       const errEl = document.getElementById('custRegErr');
       errEl.textContent = '';
-      if (name.length < 2 || phone.length < 7 || !email.includes('@') || password.length < 4) {
-        errEl.textContent = 'Please fill in Name, Mobile, valid Email, and Password (min 4 chars).';
+      if (name.length < 2 || phone.length < 7 || !email.includes('@') || password.length < 8) {
+        errEl.textContent = 'Enter Name, Mobile, Email & Strong Password (8+ chars with A-Z, a-z, 0-9 & symbol).';
         return;
       }
       const res = await fetch('/api/v1/auth/customer/register', {

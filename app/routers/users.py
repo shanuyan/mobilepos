@@ -17,7 +17,7 @@ from ..schemas import (
     UserUpdate,
     is_valid_sl_nic,
 )
-from ..security import hash_secret, record_audit, require_roles
+from ..security import hash_secret, record_audit, require_roles, validate_strong_password
 from ..seed import serialize_user
 
 router = APIRouter(prefix="/api/v1/users", tags=["Users & Driver KYC (Admin)"])
@@ -46,6 +46,7 @@ def create_user(
     admin: User = Depends(require_roles(["admin"])),
 ):
     clean_user = body.username.strip().lower()
+    validate_strong_password(body.password)
     if db.query(User).filter(User.username == clean_user).first():
         raise HTTPException(status_code=409, detail=f'Username "{clean_user}" already exists')
     clean_pin = body.pin.strip()
@@ -210,6 +211,7 @@ def issue_temp_password(
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="Staff account not found")
+    validate_strong_password(body.temp_password)
     user.password_hash = hash_secret(body.temp_password.strip())
     user.must_change_password = True
     user.password_reset_requested = False

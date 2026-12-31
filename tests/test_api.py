@@ -13,8 +13,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 
-def _auth_header(client: TestClient, username: str, password: str = "1234") -> dict[str, str]:
-    r = client.post("/api/v1/auth/login", json={"username": username, "password": password})
+from app.seed import STRONG_DEFAULT_PASSWORDS  # noqa: E402
+
+
+def _auth_header(client: TestClient, username: str, password: str | None = None) -> dict[str, str]:
+    pw = password or STRONG_DEFAULT_PASSWORDS.get(username, "Admin@2026!")
+    r = client.post("/api/v1/auth/login", json={"username": username, "password": pw})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
@@ -47,6 +51,10 @@ def test_health_and_openapi_docs():
 
 def test_jwt_pin_rbac_and_password_reset_flow():
     with TestClient(app) as client:
+        # Legacy weak password '1234' MUST be rejected!
+        weak_login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "1234"})
+        assert weak_login.status_code == 401
+
         # 4-digit offline shift PIN login
         pin_res = client.post("/api/v1/auth/pin-login", json={"pin": "1234"})
         assert pin_res.status_code == 200
@@ -61,24 +69,36 @@ def test_jwt_pin_rbac_and_password_reset_flow():
         cashier_hdr = _auth_header(client, "cashier")
         assert client.get("/api/v1/audit-logs", headers=cashier_hdr).status_code == 403
 
-        # Forgot password -> Admin issues temp -> Cashier forced change
+        # Forgot password -> Admin issues strong temp -> weak temp rejected -> Cashier forced strong change
         fp = client.post("/api/v1/auth/forgot-password", json={"username": "cashier"})
         assert fp.status_code == 200
         admin_hdr = _auth_header(client, "admin")
-        issued = client.post(
+        weak_issue = client.post(
             "/api/v1/users/USR-01/issue-temp-password",
             json={"temp_password": "temp9999"},
+            headers=admin_hdr,
+        )
+        assert weak_issue.status_code == 400
+        issued = client.post(
+            "/api/v1/users/USR-01/issue-temp-password",
+            json={"temp_password": "Temp#9999"},
             headers=admin_hdr,
         )
         assert issued.status_code == 200
         assert issued.json()["must_change_password"] is True
 
-        temp_login = client.post("/api/v1/auth/login", json={"username": "cashier", "password": "temp9999"})
+        temp_login = client.post("/api/v1/auth/login", json={"username": "cashier", "password": "Temp#9999"})
         assert temp_login.status_code == 200
         assert temp_login.json()["must_change_password"] is True
         temp_hdr = {"Authorization": f"Bearer {temp_login.json()['access_token']}"}
 
-        changed = client.post("/api/v1/auth/change-password", json={"new_password": "1234"}, headers=temp_hdr)
+        # Weak password change rejected; strong password accepted
+        assert client.post("/api/v1/auth/change-password", json={"new_password": "1234"}, headers=temp_hdr).status_code == 400
+        changed = client.post(
+            "/api/v1/auth/change-password",
+            json={"new_password": STRONG_DEFAULT_PASSWORDS["cashier"]},
+            headers=temp_hdr,
+        )
         assert changed.status_code == 200
         assert changed.json()["must_change_password"] is False
 
@@ -96,7 +116,7 @@ def test_admin_driver_kyc_verification_and_dispatch_guard():
                 "name": "Bad NIC Driver",
                 "username": "baddriver",
                 "phone": "077-111-2233",
-                "password": "1234",
+                "password": "Driver@2026!",
                 "role": "delivery",
                 "nic_number": "12345",
                 "license_number": "B991122",
@@ -113,7 +133,7 @@ def test_admin_driver_kyc_verification_and_dispatch_guard():
                 "name": "Nuwan Bandara",
                 "username": "nuwandriver",
                 "phone": "077-441-8899",
-                "password": "1234",
+                "password": "Driver@2026!",
                 "pin": "4321",
                 "role": "delivery",
                 "nic_number": "199724501234",
@@ -382,14 +402,25 @@ def test_full_customer_order_stock_deduction_and_rider_delivery_lifecycle():
         admin_hdr = _auth_header(client, "admin")
         rider_hdr = _auth_header(client, "delivery")
 
-        # 1. Customer registers & logs in against real `customers` DB table
+        # 1. Customer registers & logs in against real `customers` DB table (weak password rejected)
+        weak_reg = client.post(
+            "/api/v1/auth/customer/register",
+            json={
+                "name": "Dinithi Fernando",
+                "phone": "077-991-2233",
+                "email": "dinithi@example.lk",
+                "password": "weak",
+                "default_address": "10 Barnes Place, Colombo 07",
+            },
+        )
+        assert weak_reg.status_code == 400
         reg = client.post(
             "/api/v1/auth/customer/register",
             json={
                 "name": "Dinithi Fernando",
                 "phone": "077-991-2233",
                 "email": "dinithi@example.lk",
-                "password": "mypassword",
+                "password": "Customer@2026!",
                 "default_address": "10 Barnes Place, Colombo 07",
             },
         )
@@ -398,7 +429,7 @@ def test_full_customer_order_stock_deduction_and_rider_delivery_lifecycle():
 
         login = client.post(
             "/api/v1/auth/customer/login",
-            json={"identifier": "077-991-2233", "password": "mypassword"},
+            json={"identifier": "077-991-2233", "password": "Customer@2026!"},
         )
         assert login.status_code == 200, login.text
         assert login.json()["name"] == "Dinithi Fernando"

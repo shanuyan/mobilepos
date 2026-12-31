@@ -21,7 +21,7 @@ from .database import (
     using_vercel_blob_sqlite,
 )
 from .routers import admin, ai, auth, barcodes, deliveries, orders, products, sales, users
-from .seed import seed_database
+from .seed import seed_database, upgrade_weak_default_passwords
 from .ws import hub
 
 _db_initialized = False
@@ -40,9 +40,10 @@ async def ensure_database_ready() -> None:
         db = SessionLocal()
         try:
             seed_database(db)
+            migrated = upgrade_weak_default_passwords(db)
         finally:
             db.close()
-        if using_vercel_blob_sqlite() and not hydrated:
+        if using_vercel_blob_sqlite() and (not hydrated or migrated):
             await persist_cloud_db_to_blob()
         _db_initialized = True
 

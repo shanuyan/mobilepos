@@ -16,7 +16,39 @@ from .models import (
     SupplierRestockAlert,
     User,
 )
-from .security import hash_secret
+from .security import hash_secret, verify_secret
+
+# Strong unique default passwords meeting OWASP complexity policy (8+ chars, upper, lower, digit, symbol)
+STRONG_DEFAULT_PASSWORDS: dict[str, str] = {
+    "admin": "Admin@2026!",
+    "cashier": "Cashier@2026!",
+    "distributor": "Supply@2026!",
+    "delivery": "Rider@2026!",
+    "delivery2": "Rider2@2026!",
+}
+
+
+def upgrade_weak_default_passwords(db: Session) -> bool:
+    """Upgrades legacy weak '1234' seeded hashes in live Cloud DB to strong Argon2id passwords."""
+    upgraded_users: list[str] = []
+    for uname, strong_pw in STRONG_DEFAULT_PASSWORDS.items():
+        user = db.query(User).filter(User.username == uname).first()
+        if user is not None and verify_secret("1234", user.password_hash):
+            user.password_hash = hash_secret(strong_pw)
+            upgraded_users.append(uname)
+    if upgraded_users:
+        db.add(
+            AuditLog(
+                actor_username="system",
+                actor_role="system",
+                action="Password Policy Hardened",
+                target=", ".join(upgraded_users),
+                details="Migrated legacy weak passwords to OWASP Argon2id strong credentials",
+            )
+        )
+        db.commit()
+        return True
+    return False
 
 
 def serialize_user(u: User) -> dict:
@@ -55,7 +87,6 @@ def serialize_user(u: User) -> dict:
 
 def seed_database(db: Session) -> None:
     if db.query(User).count() == 0:
-        default_pw = hash_secret("1234")
         db.add_all(
             [
                 User(
@@ -64,7 +95,7 @@ def seed_database(db: Session) -> None:
                     name="Nimali Perera",
                     email="nimali.pos@foodcity-demo.lk",
                     phone="077-102-3401",
-                    password_hash=default_pw,
+                    password_hash=hash_secret(STRONG_DEFAULT_PASSWORDS["cashier"]),
                     pin_hash=hash_secret("1234"),
                     pin_display="1234",
                     role="cashier",
@@ -79,7 +110,7 @@ def seed_database(db: Session) -> None:
                     name="Pageerathan S.",
                     email="admin@foodcity-demo.lk",
                     phone="071-200-9900",
-                    password_hash=default_pw,
+                    password_hash=hash_secret(STRONG_DEFAULT_PASSWORDS["admin"]),
                     pin_hash=hash_secret("0000"),
                     pin_display="0000",
                     role="admin",
@@ -94,7 +125,7 @@ def seed_database(db: Session) -> None:
                     name="Arun Distributors",
                     email="distributor@foodcity-demo.lk",
                     phone="077-450-1188",
-                    password_hash=default_pw,
+                    password_hash=hash_secret(STRONG_DEFAULT_PASSWORDS["distributor"]),
                     pin_hash=hash_secret("7777"),
                     pin_display="7777",
                     role="distributor",
@@ -109,7 +140,7 @@ def seed_database(db: Session) -> None:
                     name="Kasun Perera",
                     email="kasun.delivery@foodcity-demo.lk",
                     phone="077-884-2210",
-                    password_hash=default_pw,
+                    password_hash=hash_secret(STRONG_DEFAULT_PASSWORDS["delivery"]),
                     pin_hash=hash_secret("5555"),
                     pin_display="5555",
                     role="delivery",
@@ -136,7 +167,7 @@ def seed_database(db: Session) -> None:
                     name="Rajan Kumar",
                     email="rajan.delivery@foodcity-demo.lk",
                     phone="076-312-9045",
-                    password_hash=default_pw,
+                    password_hash=hash_secret(STRONG_DEFAULT_PASSWORDS["delivery2"]),
                     pin_hash=hash_secret("6666"),
                     pin_display="6666",
                     role="delivery",

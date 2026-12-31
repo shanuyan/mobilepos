@@ -19,12 +19,16 @@ from ..schemas import (
     UserOut,
 )
 from ..security import (
+    check_login_rate_limit,
+    clear_failed_logins,
     create_access_token,
     create_refresh_token,
     decode_token,
     get_current_user,
     hash_secret,
     record_audit,
+    record_failed_login,
+    validate_strong_password,
     verify_secret,
 )
 from ..seed import serialize_user
@@ -39,12 +43,15 @@ def _now_label() -> str:
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     clean = body.username.strip().lower()
+    check_login_rate_limit(f"staff:{clean}")
     user = db.query(User).filter((User.username == clean) | (User.email == clean)).first()
     if user is None or not verify_secret(body.password.strip(), user.password_hash):
+        record_failed_login(f"staff:{clean}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
     if not user.active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff account is disabled by Admin")
 
+    clear_failed_logins(f"staff:{clean}")
     user.last_login = _now_label()
     record_audit(db, user, "User Login", user.username, f"JWT login from {user.role}")
     db.commit()
@@ -115,16 +122,18 @@ def complete_password_change(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    validate_strong_password(body.new_password)
     user.password_hash = hash_secret(body.new_password.strip())
     user.must_change_password = False
     user.password_reset_requested = False
-    record_audit(db, user, "Password Updated", user.username, "Staff set a new private password")
+    record_audit(db, user, "Password Updated", user.username, "Staff set a new strong password")
     db.commit()
     return UserOut(**serialize_user(user))
 
 
 @router.post("/customer/register", response_model=CustomerOut, status_code=201)
 def register_customer(body: CustomerRegisterRequest, db: Session = Depends(get_db)):
+    validate_strong_password(body.password)
     clean_email = body.email.strip().lower()
     clean_phone = body.phone.strip()
     if db.query(CustomerAccount).filter(CustomerAccount.email == clean_email).first():
@@ -160,11 +169,14 @@ def register_customer(body: CustomerRegisterRequest, db: Session = Depends(get_d
 def login_customer(body: CustomerLoginRequest, db: Session = Depends(get_db)):
     clean = body.identifier.strip()
     lower = clean.lower()
+    check_login_rate_limit(f"cust:{lower}")
     cust = (
         db.query(CustomerAccount)
         .filter((CustomerAccount.email == lower) | (CustomerAccount.phone == clean))
         .first()
     )
     if cust is None or not verify_secret(body.password.strip(), cust.password_hash):
+        record_failed_login(f"cust:{lower}")
         raise HTTPException(status_code=401, detail="Invalid mobile/email or password")
+    clear_failed_logins(f"cust:{lower}")
     return cust
