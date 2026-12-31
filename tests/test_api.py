@@ -266,9 +266,10 @@ def test_websocket_live_order_and_rider_gps_broadcast():
             hello = ws.receive_json()
             assert hello["event"] == "connected"
 
-            # 1. Online order placed -> live WebSocket alert received!
+            # 1. Online order placed (requires auth) -> live WebSocket alert received!
             order = client.post(
                 "/api/v1/orders",
+                headers=admin_hdr,
                 json={
                     "customer_name": "Amaya Perera",
                     "phone": "077-812-3456",
@@ -433,22 +434,45 @@ def test_full_customer_order_stock_deduction_and_rider_delivery_lifecycle():
         )
         assert login.status_code == 200, login.text
         assert login.json()["name"] == "Dinithi Fernando"
+        cust_token = login.json()["access_token"]
+        assert cust_token
+        cust_hdr = {"Authorization": f"Bearer {cust_token}"}
 
-        # 2. Place Online Order -> verifies real stock deduction in `products` table
+        # 1b. Guest (unauthenticated) order MUST be blocked with 401!
+        guest_blocked = client.post(
+            "/api/v1/orders",
+            json={
+                "customer_name": "Guest User",
+                "phone": "077-000-0000",
+                "address": "Colombo",
+                "payment_method": "LankaQR",
+                "items": [{"product_id": "PRD-005", "name": "Kotmale Fresh Milk 1L", "qty": 1, "qtyLabel": "1 x 1L", "price": 520}],
+                "total": 520,
+            },
+        )
+        assert guest_blocked.status_code == 401
+
+        # 2. Signed-in Customer places Online Order -> verifies real stock deduction in `products` table
         before_prods = {p["id"]: p["stock_qty"] for p in client.get("/api/v1/products").json()}
         order_res = client.post(
             "/api/v1/orders",
+            headers=cust_hdr,
             json={
                 "customer_name": "Dinithi Fernando",
                 "phone": "077-991-2233",
                 "address": "[Same-Day Home Delivery] 10 Barnes Place, Colombo 07",
-                "payment_method": "LankaQR",
+                "payment_method": "LankaQR (Ref: LKR-QR-123456)",
                 "items": [{"product_id": "PRD-005", "name": "Kotmale Fresh Milk 1L", "qty": 2, "qtyLabel": "2 x 1L", "price": 1040}],
                 "total": 1040,
             },
         )
         assert order_res.status_code == 201, order_res.text
         order_id = order_res.json()["id"]
+
+        # Customer's own order history endpoint returns this order
+        my_orders = client.get("/api/v1/orders/my", headers=cust_hdr)
+        assert my_orders.status_code == 200
+        assert any(o["id"] == order_id for o in my_orders.json())
 
         after_prods = {p["id"]: p["stock_qty"] for p in client.get("/api/v1/products").json()}
         assert after_prods["PRD-005"] == before_prods["PRD-005"] - 2

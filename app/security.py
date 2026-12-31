@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
-from .models import AuditLog, User
+from .models import AuditLog, CustomerAccount, User
 
 # OWASP-recommended Argon2id hashing parameters (64 MiB memory, 3 iterations, 4 lanes)
 _ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4)
@@ -131,6 +131,65 @@ def get_current_user(
     if user is None or not user.active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive or not found")
     return user
+
+
+def create_customer_access_token(customer: CustomerAccount) -> str:
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": customer.id,
+        "email": customer.email,
+        "phone": customer.phone,
+        "role": "customer",
+        "name": customer.name,
+        "type": "customer_access",
+        "iat": now,
+        "exp": now + timedelta(days=7),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def get_current_customer(
+    creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> CustomerAccount:
+    if creds is None or not creds.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Please sign in to your Food City customer account first.",
+        )
+    payload = decode_token(creds.credentials)
+    if payload.get("type") != "customer_access":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer authentication token required")
+    cust = db.get(CustomerAccount, payload.get("sub"))
+    if cust is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer account not found")
+    return cust
+
+
+def get_authenticated_order_actor(
+    creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> tuple[Optional[CustomerAccount], Optional[User]]:
+    """Allows either a signed-in CustomerAccount or an authenticated Staff (admin/cashier) to place an online order."""
+    if creds is None or not creds.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Please sign in to your Food City customer account before placing an order.",
+        )
+    payload = decode_token(creds.credentials)
+    tok_type = payload.get("type")
+    if tok_type == "customer_access":
+        cust = db.get(CustomerAccount, payload.get("sub"))
+        if cust is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer session expired. Please sign in again.")
+        return (cust, None)
+    if tok_type == "access":
+        user = db.get(User, payload.get("sub"))
+        if user is None or not user.active or user.role not in {"admin", "cashier"}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Authorized customer or store staff login required")
+        return (None, user)
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token")
 
 
 def require_roles(allowed: Iterable[str]):

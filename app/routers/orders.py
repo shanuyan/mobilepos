@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import CustomerAccount, MarkdownRule, OnlineOrder, Product, StockMovement, User
 from ..schemas import OnlineOrderCreate, OnlineOrderOut, OnlineOrderStatusUpdate
-from ..security import record_audit, require_roles
+from ..security import get_authenticated_order_actor, get_current_customer, record_audit, require_roles
 from ..ws import hub
 
 router = APIRouter(prefix="/api/v1/orders", tags=["Online Orders & Live Alerts"])
@@ -32,6 +32,22 @@ def track_customer_orders(
     return matched[:10]
 
 
+@router.get("/my", response_model=List[OnlineOrderOut])
+def list_my_customer_orders(
+    customer: CustomerAccount = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+):
+    """Returns all online orders belonging to the currently signed-in customer."""
+    my_digits = "".join(ch for ch in customer.phone if ch.isdigit())
+    rows = db.query(OnlineOrder).order_by(OnlineOrder.created_at.desc()).all()
+    matched = [
+        o for o in rows
+        if o.phone.strip() == customer.phone.strip()
+        or (len(my_digits) >= 7 and my_digits in "".join(ch for ch in o.phone if ch.isdigit()))
+    ]
+    return matched[:25]
+
+
 @router.get("", response_model=List[OnlineOrderOut])
 def list_orders(
     db: Session = Depends(get_db),
@@ -41,7 +57,12 @@ def list_orders(
 
 
 @router.post("", response_model=OnlineOrderOut, status_code=201)
-async def place_online_order(body: OnlineOrderCreate, db: Session = Depends(get_db)):
+async def place_online_order(
+    body: OnlineOrderCreate,
+    actor: tuple[CustomerAccount | None, User | None] = Depends(get_authenticated_order_actor),
+    db: Session = Depends(get_db),
+):
+    auth_customer, auth_staff = actor
     order_id = f"ORD-{8822 + db.query(OnlineOrder).count()}"
     rule = db.get(MarkdownRule, 1)
     block_c = rule.block_grade_c if rule else True
@@ -70,14 +91,17 @@ async def place_online_order(body: OnlineOrderCreate, db: Session = Depends(get_
                     delta=-deduct,
                     new_stock_qty=prod.stock_qty,
                     reason=f"Online Order {order_id}",
-                    actor=body.customer_name.strip() or "Online Customer",
+                    actor=(auth_customer.name if auth_customer else body.customer_name.strip()) or "Online Customer",
                 )
             )
 
+    customer_name = body.customer_name.strip() or (auth_customer.name if auth_customer else "Customer")
+    customer_phone = body.phone.strip() or (auth_customer.phone if auth_customer else "")
+
     order = OnlineOrder(
         id=order_id,
-        customer_name=body.customer_name.strip(),
-        phone=body.phone.strip(),
+        customer_name=customer_name,
+        phone=customer_phone,
         address=body.address.strip(),
         placed_at=datetime.now().strftime("Today %H:%M"),
         payment_method=body.payment_method,
@@ -88,18 +112,18 @@ async def place_online_order(body: OnlineOrderCreate, db: Session = Depends(get_
     )
     db.add(order)
 
-    # Award loyalty points if customer has a registered account
-    cust = db.query(CustomerAccount).filter(CustomerAccount.phone == body.phone.strip()).first()
-    if cust is not None:
-        cust.loyalty_points += max(1, body.total // 100)
+    # Award loyalty points to the signed-in customer account
+    target_cust = auth_customer or db.query(CustomerAccount).filter(CustomerAccount.phone == customer_phone).first()
+    if target_cust is not None:
+        target_cust.loyalty_points += max(1, body.total // 100)
 
     record_audit(
         db,
-        None,
+        auth_staff,
         "Online Order Placed",
         order_id,
         f"{order.customer_name} • Rs.{order.total}",
-        fallback_username="customer-web",
+        fallback_username=(auth_customer.email if auth_customer else "customer-web"),
         fallback_role="customer",
     )
     db.commit()

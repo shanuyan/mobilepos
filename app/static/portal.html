@@ -1616,7 +1616,25 @@
         <div id="orderReceiptText" style="font-size:12.5px; color:#166534;"></div>
       </div>
 
-      <div class="checkout-form">
+      <!-- Sign-In Gate shown when Customer is NOT logged in -->
+      <div id="checkoutLoginGate" style="margin-top:16px; padding:18px; border-radius:16px; background:linear-gradient(135deg, #fff5f6 0%, #f8fafc 100%); border:1.5px solid #fecdd3; text-align:center;">
+        <div style="width:42px; height:42px; border-radius:12px; background:var(--crimson); color:#fff; display:inline-grid; place-items:center; font-size:19px; margin-bottom:10px; box-shadow:0 6px 16px rgba(200,16,46,0.22);">🔒</div>
+        <h4 style="margin:0 0 6px; font-size:15px; font-weight:800; color:var(--slate900);">Sign In Required to Place Order</h4>
+        <p style="margin:0 0 14px; font-size:12.5px; color:var(--muted); line-height:1.5;">
+          Your cart items are saved! Sign in or create a free Food City account (<strong>+50 Rewards Points</strong>) to complete payment &amp; track delivery live.
+        </p>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="add-cart-btn" style="flex:1; padding:10px 12px; font-size:13px;" onclick="openCheckoutAuth('login')">Sign In</button>
+          <button type="button" class="refresh-btn" style="flex:1; padding:10px 12px; font-size:12.5px; border-color:var(--crimson); color:var(--crimson);" onclick="openCheckoutAuth('register')">Create Account</button>
+        </div>
+      </div>
+
+      <div id="checkoutFormWrap" class="checkout-form hidden">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--emerald-soft); border:1px solid #bbf7d0; border-radius:12px; padding:9px 12px; margin-bottom:12px;">
+          <span id="checkoutSignedUserBadge" style="font-size:12px; font-weight:800; color:#14532d;">✓ Signed in</span>
+          <button type="button" onclick="signOutCustomer()" style="border:none; background:none; color:var(--crimson); font-size:11.5px; font-weight:800; cursor:pointer; padding:0;">Sign Out</button>
+        </div>
+
         <label for="custName">Customer Name</label>
         <input id="custName" placeholder="Enter your full name" />
 
@@ -2177,6 +2195,31 @@
     }
 
     let pendingQrOrder = null;
+    let resumeCheckoutAfterLogin = false;
+
+    function isCustomerSignedIn() {
+      return !!(activeCustomer && activeCustomer.id && activeCustomer.access_token);
+    }
+
+    function openCheckoutAuth(mode = 'login') {
+      resumeCheckoutAfterLogin = true;
+      toggleCartDrawer(false);
+      openCustomerModal('account');
+      setCustAuthMode(mode);
+    }
+
+    function updateCheckoutAuthGate() {
+      const signedIn = isCustomerSignedIn();
+      const gate = document.getElementById('checkoutLoginGate');
+      const formWrap = document.getElementById('checkoutFormWrap');
+      if (gate) gate.classList.toggle('hidden', signedIn);
+      if (formWrap) formWrap.classList.toggle('hidden', !signedIn);
+      if (signedIn) {
+        const badge = document.getElementById('checkoutSignedUserBadge');
+        if (badge) badge.textContent = `✓ ${activeCustomer.name} • ${activeCustomer.loyalty_points || 0} Pts`;
+      }
+      onPaymentMethodChange();
+    }
 
     function onPaymentMethodChange() {
       const pm = document.getElementById('custPay').value;
@@ -2184,6 +2227,10 @@
       panel.classList.toggle('hidden', pm !== 'Visa / MasterCard');
       document.getElementById('cardErrText').textContent = '';
       const btn = document.getElementById('placeOrderBtn');
+      if (!isCustomerSignedIn()) {
+        btn.textContent = '🔒 Sign In to Checkout →';
+        return;
+      }
       if (pm === 'LankaQR') btn.textContent = 'Show LankaQR & Pay →';
       else if (pm === 'Visa / MasterCard') btn.textContent = 'Verify Card & Pay →';
       else btn.textContent = 'Place COD Order →';
@@ -2285,6 +2332,11 @@
     }
 
     async function placeOnlineOrder() {
+      if (!isCustomerSignedIn()) {
+        showToast('Please sign in or create an account before placing an order.', true);
+        openCheckoutAuth('login');
+        return;
+      }
       if (cart.length === 0) { showToast('Add at least 1 product to your cart first!', true); return; }
       const name = document.getElementById('custName').value.trim();
       const phone = document.getElementById('custPhone').value.trim();
@@ -2366,20 +2418,36 @@
     }
 
     async function submitVerifiedOrder(payload) {
+      if (!isCustomerSignedIn()) {
+        openCheckoutAuth('login');
+        return;
+      }
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
       btn.textContent = 'Confirming Your Order...';
       try {
         const res = await fetch('/api/v1/orders', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + activeCustomer.access_token
+          },
           body: JSON.stringify(payload)
         });
+        if (res.status === 401) {
+          applyCustomerSession(null);
+          showToast('Session expired — please sign in again to place your order.', true);
+          openCheckoutAuth('login');
+          return;
+        }
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
           throw new Error(errBody.detail || 'Order failed');
         }
         const order = await res.json();
+        const earnedPts = Math.max(1, Math.floor((order.total || 0) / 100));
+        activeCustomer.loyalty_points = (activeCustomer.loyalty_points || 0) + earnedPts;
+        applyCustomerSession(activeCustomer);
         saveRecentOrder(order, cart);
         cart = [];
         renderCart();
@@ -2387,8 +2455,8 @@
         const box = document.getElementById('orderReceiptBox');
         box.classList.remove('hidden');
         document.getElementById('orderReceiptText').innerHTML =
-          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong><br/>Payment: <strong>${escapeHtml(order.payment_method)}</strong><br/>Thank you! Track your order anytime under <strong>Track Order</strong>.`;
-        showToast(`Order ${order.id} confirmed!`);
+          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong> (+${earnedPts} Pts)<br/>Payment: <strong>${escapeHtml(order.payment_method)}</strong><br/>Thank you! Track your order anytime under <strong>Track Order</strong>.`;
+        showToast(`Order ${order.id} confirmed! (+${earnedPts} Rewards Pts)`);
       } catch (err) {
         showToast(err.message || 'Could not submit order. Please try again.', true);
       } finally {
@@ -2413,18 +2481,18 @@
     }
 
     function applyCustomerSession(c) {
-      activeCustomer = c;
-      if (c && c.name) {
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(c));
-        document.getElementById('custName').value = c.name || '';
-        document.getElementById('custPhone').value = c.phone || '';
-        document.getElementById('custAddress').value = c.default_address || '';
-        document.getElementById('trackQuery').value = c.phone || '';
+      activeCustomer = (c && c.id && c.access_token) ? c : null;
+      if (activeCustomer) {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(activeCustomer));
+        document.getElementById('custName').value = activeCustomer.name || '';
+        document.getElementById('custPhone').value = activeCustomer.phone || '';
+        document.getElementById('custAddress').value = activeCustomer.default_address || '';
+        document.getElementById('trackQuery').value = activeCustomer.phone || '';
         document.getElementById('accountHdrSmall').textContent = 'HELLO';
-        document.getElementById('accountHdrLabel').textContent = c.name.split(' ')[0].toUpperCase();
-        document.getElementById('custWelcomeName').textContent = `Welcome, ${c.name}!`;
-        document.getElementById('custWelcomeMeta').textContent = `${c.phone} • ${c.email} • ${c.default_address || 'Colombo'}`;
-        document.getElementById('custPointsBadge').textContent = `${c.loyalty_points || 0} Rewards Points`;
+        document.getElementById('accountHdrLabel').textContent = activeCustomer.name.split(' ')[0].toUpperCase();
+        document.getElementById('custWelcomeName').textContent = `Welcome, ${activeCustomer.name}!`;
+        document.getElementById('custWelcomeMeta').textContent = `${activeCustomer.phone} • ${activeCustomer.email} • ${activeCustomer.default_address || 'Colombo'}`;
+        document.getElementById('custPointsBadge').textContent = `${activeCustomer.loyalty_points || 0} Rewards Points`;
         document.getElementById('custLoggedInCard').classList.remove('hidden');
         document.getElementById('custAuthForms').classList.add('hidden');
       } else {
@@ -2434,13 +2502,17 @@
         document.getElementById('custLoggedInCard').classList.add('hidden');
         document.getElementById('custAuthForms').classList.remove('hidden');
       }
+      updateCheckoutAuthGate();
     }
 
     function loadCustomerProfile() {
       try {
         const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-        if (saved && saved.id) applyCustomerSession(saved);
-      } catch (_) {}
+        if (saved && saved.id && saved.access_token) applyCustomerSession(saved);
+        else updateCheckoutAuthGate();
+      } catch (_) {
+        updateCheckoutAuthGate();
+      }
     }
 
     function signOutCustomer() {
@@ -2467,6 +2539,11 @@
       const cust = await res.json();
       applyCustomerSession(cust);
       showToast(`Welcome back, ${cust.name}!`);
+      if (resumeCheckoutAfterLogin) {
+        resumeCheckoutAfterLogin = false;
+        closeCustomerModal();
+        toggleCartDrawer(true);
+      }
     }
 
     async function submitCustomerRegister() {
@@ -2494,6 +2571,11 @@
       const cust = await res.json();
       applyCustomerSession(cust);
       showToast(`Account created! Welcome ${cust.name} (+50 Rewards Points)`);
+      if (resumeCheckoutAfterLogin) {
+        resumeCheckoutAfterLogin = false;
+        closeCustomerModal();
+        toggleCartDrawer(true);
+      }
     }
 
     async function runOrderTrack() {

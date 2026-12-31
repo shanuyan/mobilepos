@@ -22,6 +22,7 @@ from ..security import (
     check_login_rate_limit,
     clear_failed_logins,
     create_access_token,
+    create_customer_access_token,
     create_refresh_token,
     decode_token,
     get_current_user,
@@ -162,7 +163,15 @@ def register_customer(body: CustomerRegisterRequest, db: Session = Depends(get_d
     )
     db.commit()
     db.refresh(cust)
-    return cust
+    return CustomerOut(
+        id=cust.id,
+        name=cust.name,
+        phone=cust.phone,
+        email=cust.email,
+        default_address=cust.default_address,
+        loyalty_points=cust.loyalty_points,
+        access_token=create_customer_access_token(cust),
+    )
 
 
 @router.post("/customer/login", response_model=CustomerOut)
@@ -179,4 +188,12 @@ def login_customer(body: CustomerLoginRequest, db: Session = Depends(get_db)):
         record_failed_login(f"cust:{lower}")
         raise HTTPException(status_code=401, detail="Invalid mobile/email or password")
     clear_failed_logins(f"cust:{lower}")
-    return cust
+    return CustomerOut(
+        id=cust.id,
+        name=cust.name,
+        phone=cust.phone,
+        email=cust.email,
+        default_address=cust.default_address,
+        loyalty_points=cust.loyalty_points,
+        access_token=create_customer_access_token(cust),
+    )

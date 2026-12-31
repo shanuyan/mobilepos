@@ -295,6 +295,7 @@ class CustomerOut(BaseModel):
     email: str
     default_address: str
     loyalty_points: int
+    access_token: Optional[str] = None
 
 
 class OnlineOrderStatusUpdate(BaseModel):
