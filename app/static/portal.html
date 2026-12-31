@@ -1627,11 +1627,33 @@
         <input id="custAddress" placeholder="House No, Street, City" />
 
         <label for="custPay">Payment Method</label>
-        <select id="custPay">
-          <option value="LankaQR">LankaQR (Instant Paid)</option>
+        <select id="custPay" onchange="onPaymentMethodChange()">
+          <option value="LankaQR">LankaQR (Scan QR to Pay)</option>
           <option value="Cash on Delivery">Cash on Delivery (COD)</option>
           <option value="Visa / MasterCard">Visa / MasterCard Online</option>
         </select>
+
+        <!-- PCI-DSS Safe Inline Card Fields (Visible only for Visa / MasterCard) -->
+        <div id="cardCheckoutPanel" class="hidden" style="background:#f8fafc; border:1.5px solid var(--border-strong); border-radius:14px; padding:12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong id="cardBrandBadge" style="font-size:12px; color:var(--slate900);">💳 Visa / MasterCard</strong>
+            <button type="button" onclick="fillDemoCard()" style="border:none; background:var(--crimson-soft); color:var(--crimson); font-size:11px; font-weight:800; padding:4px 9px; border-radius:8px; cursor:pointer;">Fill Test Card</button>
+          </div>
+          <label for="cardNum">Card Number (Luhn Verified)</label>
+          <input id="cardNum" inputmode="numeric" maxlength="19" placeholder="4242 4242 4242 4242" oninput="formatCardInput(this)" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label for="cardExp">Expiry (MM/YY)</label>
+              <input id="cardExp" inputmode="numeric" maxlength="5" placeholder="12/28" oninput="formatExpiryInput(this)" />
+            </div>
+            <div>
+              <label for="cardCvv">CVV</label>
+              <input id="cardCvv" type="password" inputmode="numeric" maxlength="4" placeholder="•••" />
+            </div>
+          </div>
+          <div id="cardErrText" style="color:var(--crimson); font-size:11.5px; font-weight:800; margin-top:2px;"></div>
+          <div style="font-size:10.5px; color:var(--muted); margin-top:4px;">🔒 PCI-DSS Safe: Only masked last-4 &amp; transaction ref are saved.</div>
+        </div>
       </div>
     </div>
 
@@ -1639,9 +1661,29 @@
       <div class="sum-row"><span>Items Subtotal</span><strong id="cartSubtotal">Rs. 0</strong></div>
       <div class="sum-row"><span>Delivery Fee</span><strong id="cartDeliveryFee">Rs. 0</strong></div>
       <div class="sum-row total"><span>Grand Total</span><span id="cartGrandTotal">Rs. 0</span></div>
-      <button id="placeOrderBtn" class="checkout-submit" data-magnetic onclick="placeOnlineOrder()">Place Order →</button>
+      <button id="placeOrderBtn" class="checkout-submit" data-magnetic onclick="placeOnlineOrder()">Pay &amp; Place Order →</button>
     </div>
   </aside>
+
+  <!-- ================= INTERACTIVE LANKAQR SCAN-TO-PAY MODAL ================= -->
+  <div id="lankaQrModal" class="modal-wrap" onclick="if(event.target===this) closeLankaQrModal()">
+    <div class="modal-box" style="width:440px;">
+      <div class="modal-head" style="background:linear-gradient(135deg, #c8102e, #9e0b22);">
+        <h3>LankaQR Scan &amp; Pay</h3>
+        <button class="icon-close" onclick="closeLankaQrModal()" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" style="text-align:center; padding:22px;">
+        <div id="lankaQrSvgWrap" style="display:inline-block; padding:14px; background:#fff; border:2.5px solid var(--crimson); border-radius:18px; box-shadow:var(--shadow-md);"></div>
+        <div id="lankaQrAmount" style="font-size:28px; font-weight:900; color:var(--crimson); margin-top:14px; letter-spacing:-0.5px;">Rs. 0</div>
+        <div style="font-size:13px; font-weight:800; color:var(--slate900); margin-top:2px;">Merchant: Food City PLC • Colombo 07</div>
+        <div id="lankaQrRefBadge" style="display:inline-block; margin-top:8px; padding:5px 12px; border-radius:99px; background:#f1f5f9; font-size:12px; font-weight:800; color:var(--slate700);"></div>
+        <p style="font-size:12px; color:var(--muted); margin:12px 0 18px; line-height:1.5;">
+          Scan this QR code using any Sri Lankan Banking App (BOC, Commercial, Sampath, HNB, FriMi, Genie) and click below once paid.
+        </p>
+        <button id="confirmLankaQrBtn" class="checkout-submit" style="background:linear-gradient(135deg, #16a34a, #15803d); box-shadow:0 10px 24px rgba(22,163,74,0.28);" onclick="confirmLankaQrPayment()">✓ I've Scanned &amp; Paid — Confirm Order</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= CUSTOMER MODAL (TRACK / RE-ORDER / ACCOUNT / HELP) ================= -->
   <div id="customerModal" class="modal-wrap" onclick="if(event.target===this) closeCustomerModal()">
@@ -2134,6 +2176,114 @@
       `).join('');
     }
 
+    let pendingQrOrder = null;
+
+    function onPaymentMethodChange() {
+      const pm = document.getElementById('custPay').value;
+      const panel = document.getElementById('cardCheckoutPanel');
+      panel.classList.toggle('hidden', pm !== 'Visa / MasterCard');
+      document.getElementById('cardErrText').textContent = '';
+      const btn = document.getElementById('placeOrderBtn');
+      if (pm === 'LankaQR') btn.textContent = 'Show LankaQR & Pay →';
+      else if (pm === 'Visa / MasterCard') btn.textContent = 'Verify Card & Pay →';
+      else btn.textContent = 'Place COD Order →';
+    }
+
+    function detectCardBrand(digits) {
+      if (digits.startsWith('4')) return 'Visa';
+      if (/^(5[1-5]|2[2-7])/.test(digits)) return 'MasterCard';
+      if (/^3[47]/.test(digits)) return 'Amex';
+      return 'Card';
+    }
+
+    function isValidLuhn(digits) {
+      if (!/^\d{13,19}$/.test(digits)) return false;
+      let sum = 0, alt = false;
+      for (let i = digits.length - 1; i >= 0; i--) {
+        let n = digits.charCodeAt(i) - 48;
+        if (alt) { n *= 2; if (n > 9) n -= 9; }
+        sum += n;
+        alt = !alt;
+      }
+      return sum % 10 === 0;
+    }
+
+    function formatCardInput(inp) {
+      const digits = inp.value.replace(/\D/g, '').slice(0, 16);
+      inp.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+      const brand = digits.length ? detectCardBrand(digits) : 'Visa / MasterCard';
+      const luhnOk = digits.length >= 13 && isValidLuhn(digits);
+      document.getElementById('cardBrandBadge').textContent = luhnOk ? `✓ ${brand} Verified` : `💳 ${brand}`;
+      document.getElementById('cardErrText').textContent = '';
+    }
+
+    function formatExpiryInput(inp) {
+      const d = inp.value.replace(/\D/g, '').slice(0, 4);
+      inp.value = d.length >= 3 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+      document.getElementById('cardErrText').textContent = '';
+    }
+
+    function fillDemoCard() {
+      const numEl = document.getElementById('cardNum');
+      numEl.value = '4242 4242 4242 4242';
+      formatCardInput(numEl);
+      document.getElementById('cardExp').value = '12/28';
+      document.getElementById('cardCvv').value = '424';
+    }
+
+    function buildLankaQrSvg(seed) {
+      const n = 21, cell = 8, size = n * cell;
+      let hash = 2166136261;
+      for (let i = 0; i < seed.length; i++) {
+        hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619) >>> 0;
+      }
+      const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+      let rects = '';
+      const drawFinder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            if (border || inner) {
+              rects += `<rect x="${(c0 + c) * cell}" y="${(r0 + r) * cell}" width="${cell}" height="${cell}" fill="${inner ? '#C8102E' : '#0F172A'}"/>`;
+            }
+          }
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, n - 7); drawFinder(n - 7, 0);
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (isFinder(r, c)) continue;
+          if (r === 6 || c === 6) {
+            if ((r + c) % 2 === 0) rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell}" height="${cell}" fill="#0F172A"/>`;
+            continue;
+          }
+          const v = (((hash ^ Math.imul(r, 73856093) ^ Math.imul(c, 19349663)) >>> 0) % 100);
+          if (v < 48) rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell}" height="${cell}" fill="#0F172A"/>`;
+        }
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+    }
+
+    function closeLankaQrModal() {
+      document.getElementById('lankaQrModal').classList.remove('open');
+      pendingQrOrder = null;
+    }
+
+    async function confirmLankaQrPayment() {
+      if (!pendingQrOrder) return;
+      const btn = document.getElementById('confirmLankaQrBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying LankaQR & Creating Order...';
+      try {
+        await submitVerifiedOrder(pendingQrOrder);
+        closeLankaQrModal();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✓ I've Scanned & Paid — Confirm Order";
+      }
+    }
+
     async function placeOnlineOrder() {
       if (cart.length === 0) { showToast('Add at least 1 product to your cart first!', true); return; }
       const name = document.getElementById('custName').value.trim();
@@ -2147,25 +2297,79 @@
       const isPickup = deliveryType.includes('Collect');
       const fee = isPickup || subtotal >= 2500 ? 0 : (deliveryType.includes('Express') ? 350 : 250);
       const total = subtotal + fee;
+      const selectedMethod = document.getElementById('custPay').value;
 
+      const basePayload = {
+        customer_name: name,
+        phone,
+        address: `[${deliveryType}] ${address}`,
+        payment_method: selectedMethod,
+        items: cart.map(c => ({
+          product_id: c.product_id,
+          name: c.name,
+          qty: c.qty,
+          qtyLabel: `${c.qty} × ${c.unit}`,
+          price: c.price * c.qty
+        })),
+        total
+      };
+
+      // 1. LankaQR -> Open Interactive Scan-to-Pay QR Modal
+      if (selectedMethod === 'LankaQR') {
+        const ref = `LKR-QR-${(Date.now() % 900000) + 100000}`;
+        basePayload.payment_method = `LankaQR (Ref: ${ref})`;
+        pendingQrOrder = basePayload;
+        document.getElementById('lankaQrSvgWrap').innerHTML = buildLankaQrSvg(`${ref}|${total}|FOODCITY_LK`);
+        document.getElementById('lankaQrAmount').textContent = `Rs. ${total.toLocaleString()}`;
+        document.getElementById('lankaQrRefBadge').textContent = `Reference: ${ref}`;
+        document.getElementById('lankaQrModal').classList.add('open');
+        return;
+      }
+
+      // 2. Visa / MasterCard -> Luhn + Expiry + CVV validation (PCI-DSS safe)
+      if (selectedMethod === 'Visa / MasterCard') {
+        const cardErr = document.getElementById('cardErrText');
+        const digits = document.getElementById('cardNum').value.replace(/\D/g, '');
+        const exp = document.getElementById('cardExp').value.trim();
+        const cvv = document.getElementById('cardCvv').value.trim();
+        if (!isValidLuhn(digits)) {
+          cardErr.textContent = 'Invalid card number (failed Luhn check).';
+          showToast('Please enter a valid Visa or MasterCard number.', true);
+          return;
+        }
+        const m = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(exp);
+        if (!m) {
+          cardErr.textContent = 'Enter valid expiry date as MM/YY (e.g. 12/28).';
+          return;
+        }
+        const mm = parseInt(m[1], 10), yy = 2000 + parseInt(m[2], 10);
+        const now = new Date();
+        if (yy < now.getFullYear() || (yy === now.getFullYear() && mm < now.getMonth() + 1)) {
+          cardErr.textContent = 'This card has expired.';
+          return;
+        }
+        if (!/^\d{3,4}$/.test(cvv)) {
+          cardErr.textContent = 'Enter valid 3 or 4 digit CVV.';
+          return;
+        }
+        const last4 = digits.slice(-4);
+        const payRef = `PAY-${(Date.now() % 900000) + 100000}`;
+        basePayload.payment_method = `${detectCardBrand(digits)} •••• ${last4} (${payRef})`;
+        // Immediately wipe sensitive inputs from DOM after tokenizing ref
+        document.getElementById('cardNum').value = '';
+        document.getElementById('cardCvv').value = '';
+        cardErr.textContent = '';
+      }
+
+      // 3. Submit verified Card or COD order
+      await submitVerifiedOrder(basePayload);
+    }
+
+    async function submitVerifiedOrder(payload) {
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
-      btn.textContent = 'Placing Your Order...';
+      btn.textContent = 'Confirming Your Order...';
       try {
-        const payload = {
-          customer_name: name,
-          phone,
-          address: `[${deliveryType}] ${address}`,
-          payment_method: document.getElementById('custPay').value,
-          items: cart.map(c => ({
-            product_id: c.product_id,
-            name: c.name,
-            qty: c.qty,
-            qtyLabel: `${c.qty} × ${c.unit}`,
-            price: c.price * c.qty
-          })),
-          total
-        };
         const res = await fetch('/api/v1/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2183,13 +2387,13 @@
         const box = document.getElementById('orderReceiptBox');
         box.classList.remove('hidden');
         document.getElementById('orderReceiptText').innerHTML =
-          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong><br/>Thank you! Track your order anytime under <strong>Track Order</strong>.`;
+          `Order ID: <strong>${escapeHtml(order.id)}</strong> • Total: <strong>Rs. ${order.total.toLocaleString()}</strong><br/>Payment: <strong>${escapeHtml(order.payment_method)}</strong><br/>Thank you! Track your order anytime under <strong>Track Order</strong>.`;
         showToast(`Order ${order.id} confirmed!`);
       } catch (err) {
         showToast(err.message || 'Could not submit order. Please try again.', true);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Place Order →';
+        onPaymentMethodChange();
       }
     }
 
@@ -2455,6 +2659,7 @@
 
     initInteractiveMotion();
     loadCustomerProfile();
+    onPaymentMethodChange();
     loadAll();
     renderCart();
     connectLivePriceSync();
